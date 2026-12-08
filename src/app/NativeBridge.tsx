@@ -5,11 +5,17 @@ import { useEffect } from 'react';
 declare global {
   interface Window {
     __onNativeZoom?: (scale: number, normX: number, normY: number) => void;
+    __onNativeShake?: () => void;
   }
 }
 
 export function NativeBridge() {
   useEffect(() => {
+
+    window.__onNativeShake = () => {
+      alert('Wykryto potrząśnięcie telefonem!');
+    };
+    
     const body = document.body;
     body.style.transformOrigin = '0 0';
     body.style.willChange = 'transform';
@@ -102,6 +108,7 @@ export function NativeBridge() {
 
     return () => {
       delete window.__onNativeZoom;
+      delete window.__onNativeShake;
       window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('touchend', onTouchEnd);
