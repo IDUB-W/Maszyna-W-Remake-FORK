@@ -11,6 +11,8 @@ public class MainActivity extends BridgeActivity {
     public void onStart() {
         super.onStart();
 
+        new OrientationHandler(this).attach();
+
         if (this.bridge != null && this.bridge.getWebView() != null) {
             if (pinchZoomHandler == null) {
                 pinchZoomHandler = new PinchZoomHandler(
