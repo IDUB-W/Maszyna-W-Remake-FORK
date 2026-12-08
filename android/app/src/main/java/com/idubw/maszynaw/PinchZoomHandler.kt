@@ -2,7 +2,6 @@ package com.idubw.maszynaw
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.webkit.WebView
 
@@ -18,19 +17,11 @@ class PinchZoomHandler(
         context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
-                currentScale *= detector.scaleFactor
-                currentScale = currentScale.coerceIn(minScale, maxScale)
+                currentScale = (currentScale * detector.scaleFactor).coerceIn(minScale, maxScale)
+                val nx = detector.focusX / webView.width.coerceAtLeast(1)
+                val ny = detector.focusY / webView.height.coerceAtLeast(1)
 
-                // Przekazujemy aktualną skalę i punkt skupienia gestu do warstwy React/JS
-                val js = """
-                    window.dispatchEvent(new CustomEvent('nativePinchZoom', {
-                        detail: { scale: $currentScale, focusX: ${detector.focusX}, focusY: ${detector.focusY} }
-                    }));
-                """.trimIndent()
-
-                webView.post {
-                    webView.evaluateJavascript(js, null)
-                }
+                webView.evaluateJavascript("window.__onNativeZoom?.($currentScale,$nx,$ny)", null)
                 return true
             }
         }

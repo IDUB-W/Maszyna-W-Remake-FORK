@@ -1,6 +1,7 @@
 import '@/Styles/Main.scss';
 import '@/Styles/Components.css';
 import type { ChildrenProps } from '@/Shared/Types/React';
+import { NativeBridge } from './NativeBridge';
 
 export const metadata = {
   title: 'Maszyna W v.0.2.1',
@@ -17,16 +18,17 @@ export const metadata = {
   appleWebApp: { title: 'Maszyna W' },
 };
 export const viewport = {
-  width: 1366,
-  initialScale: 0.1,
-  minimumScale: 0.1,
-  userScalable: true,
+  width: 'device-width',
+  initialScale: 1,
+  minimumScale: 1,
+  userScalable: false,
 };
 const RootLayout = ({ children }: ChildrenProps) => {
   return (
     <html lang="pl" suppressHydrationWarning>
       <body className="lightMode" suppressHydrationWarning>
         <div id="app">{children}</div>
+        <NativeBridge />
       </body>
     </html>
   );
