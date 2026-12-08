@@ -1,0 +1,97 @@
+.report-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(440px, 90vw);
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 1rem;
+
+  background-color: var(--panelBackgroundColor);
+  color: var(--fontColor);
+  border: 1px solid var(--panelOutlineColor);
+  border-radius: var(--default-border-radius);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.report-dialog::backdrop {
+  backdrop-filter: blur(0.25rem);
+  background-color: rgba(0, 0, 0, 0.25);
+}
+
+.report-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.report-dialog h2 {
+  font-size: 1.2rem;
+  font-weight: bold;
+  color: var(--fontColor);
+}
+
+.report-dialog label {
+  font-weight: 500;
+  color: var(--fontColor);
+}
+
+.report-dialog input,
+.report-dialog textarea {
+  width: 100%;
+  padding: 0.5rem;
+  border-radius: var(--default-border-radius);
+  border: 1px solid var(--panelOutlineColor);
+  background-color: var(--backgroundColor);
+  color: var(--fontColor);
+  font: inherit;
+  font-size: 0.9rem;
+  transition: border-color 0.2s ease;
+}
+
+.report-dialog input:focus,
+.report-dialog textarea:focus {
+  border-color: var(--signal-active);
+  outline: none;
+}
+
+.report-dialog textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+
+.report-dialog small {
+  font-size: 0.85rem;
+  opacity: 0.7;
+  line-height: 1.4;
+}
+
+.report-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.report-actions button {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--panelOutlineColor);
+  border-radius: var(--default-border-radius);
+  background-color: var(--buttonBackgroundColor);
+  color: var(--buttonTextColor);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 0.9rem;
+}
+
+.report-actions button:hover:not(:disabled) {
+  background-color: var(--buttonHoverColor);
+}
+
+.report-actions button:active:not(:disabled) {
+  background-color: var(--buttonActiveColor);
+}
+
+.report-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

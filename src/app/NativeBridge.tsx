@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { ReportDialog } from '@/Components/Report/ReportDialog';
 
 declare global {
   interface Window {
@@ -10,10 +11,13 @@ declare global {
 }
 
 export function NativeBridge() {
+
+  const [reportOpen, setReportOpen] = useState(false);
+  
   useEffect(() => {
 
     window.__onNativeShake = () => {
-      alert('Wykryto potrząśnięcie telefonem!');
+      setReportOpen(true);
     };
     
     const body = document.body;
@@ -115,5 +119,10 @@ export function NativeBridge() {
     };
   }, []);
 
-  return null;
+  return (
+    <ReportDialog
+      open={reportOpen}
+      onClose={() => setReportOpen(false)}
+    />
+  );
 }
