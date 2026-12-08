@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Browser } from '@capacitor/browser';
+import { useI18n } from '@/I18n/Hooks/UseI18n';
 import './ReportDialog.css';
 
 interface ReportDialogProps {
@@ -12,6 +13,7 @@ interface ReportDialogProps {
 const REPOSITORY = 'k-sancar/test-issues';
 
 export function ReportDialog({ open, onClose }: ReportDialogProps) {
+  const { t } = useI18n();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const [title, setTitle] = useState('');
@@ -46,7 +48,7 @@ export function ReportDialog({ open, onClose }: ReportDialogProps) {
       await Browser.open({ url });
       onClose();
     } catch {
-      setError('Nie udało się otworzyć GitHuba.');
+      setError('report.error');
     }
   };
 
@@ -59,9 +61,12 @@ export function ReportDialog({ open, onClose }: ReportDialogProps) {
       onTouchMove={(e) => e.stopPropagation()}
     >
       <form onSubmit={submitReport}>
-        <h2>Zgłoś problem</h2>
+        <h2>{t('report.heading')}</h2>
 
-        <label htmlFor="report-title">Tytuł zgłoszenia</label>
+        <label htmlFor="report-title">
+          {t('report.title')}
+        </label>
+
         <input
           id="report-title"
           value={title}
@@ -69,7 +74,10 @@ export function ReportDialog({ open, onClose }: ReportDialogProps) {
           required
         />
 
-        <label htmlFor="report-description">Opis problemu</label>
+        <label htmlFor="report-description">
+          {t('report.description')}
+        </label>
+
         <textarea
           id="report-description"
           value={description}
@@ -77,23 +85,20 @@ export function ReportDialog({ open, onClose }: ReportDialogProps) {
           required
         />
 
-        <small>
-          Zgłoszenie będzie publiczne po opublikowaniu na GitHubie
-          w publicznym repozytorium. Nie podawaj danych osobowych.
-        </small>
+        <small>{t('report.notice')}</small>
 
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert">{t(error)}</p>}
 
         <div className="report-actions">
           <button type="button" onClick={onClose}>
-            Anuluj
+            {t('report.cancel')}
           </button>
 
           <button
             type="submit"
             disabled={!title.trim() || !description.trim()}
           >
-            Przejdź do GitHuba
+            {t('report.submit')}
           </button>
         </div>
       </form>

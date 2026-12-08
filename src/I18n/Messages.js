@@ -594,6 +594,15 @@ export const messages = {
         jumpSyntaxHint: 'Poprawna skladnia: {name} <adres>.',
       },
     },
+    report: {
+      heading: 'Zgłoś problem',
+      title: 'Tytuł zgłoszenia',
+      description: 'Opis problemu',
+      notice: 'Zgłoszenie będzie publiczne. Nie podawaj danych osobowych.',
+      cancel: 'Anuluj',
+      submit: 'Przejdź do GitHuba',
+      error: 'Nie udało się otworzyć GitHuba.',
+    },
   },
   en: {
     app: {
@@ -1188,6 +1197,15 @@ export const messages = {
         jumpNeedsOneAddressArg: 'Jump "{name}" requires exactly one address operand.',
         jumpSyntaxHint: 'Valid syntax: {name} <address>.',
       },
+    },
+    report: {
+      heading: 'Report an issue',
+      title: 'Issue title',
+      description: 'Issue description',
+      notice: 'Your report will be public. Do not include personal data.',
+      cancel: 'Cancel',
+      submit: 'Continue to GitHub',
+      error: 'Could not open GitHub.',
     },
   },
 };
