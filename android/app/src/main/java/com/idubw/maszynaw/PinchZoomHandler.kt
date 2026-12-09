@@ -30,8 +30,8 @@ class PinchZoomHandler(
     @SuppressLint("ClickableViewAccessibility")
     fun attach() {
         webView.settings.apply {
-            setSupportZoom(false)
-            builtInZoomControls = false
+            setSupportZoom(true)
+            builtInZoomControls = true
             displayZoomControls = false
         }
 
