@@ -28,7 +28,7 @@ const AluSection = ({
   onUpdateAccFormat,
   onUpdateNumberFormat,
 }: AluSectionProps) => {
-  const isMobile = useWindowWidth() <= 768;
+  const isMobile = useWindowWidth() < 1080;
   const operations = extras.jamlExtras ? [...BASE_OPERATIONS, ...EXTRA_OPERATIONS] : BASE_OPERATIONS;
 
   return (
