@@ -1,11 +1,18 @@
 package com.idubw.maszynaw;
 
 import com.getcapacitor.BridgeActivity;
+import android.os.Bundle;
 
 public class MainActivity extends BridgeActivity {
 
     private ShakeHandler shakeHandler;
     private PinchZoomHandler pinchZoomHandler;
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(SpeechPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
 
     @Override
     public void onStart() {
@@ -46,4 +53,5 @@ public class MainActivity extends BridgeActivity {
 
         super.onPause();
     }
+    
 }
