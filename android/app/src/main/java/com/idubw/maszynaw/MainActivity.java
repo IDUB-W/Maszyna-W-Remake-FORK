@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(SpeechPlugin.class);
         registerPlugin(SpeechRecognitionPlugin.class);
+        registerPlugin(LocalLlmPlugin.class);
         super.onCreate(savedInstanceState);
     }
 

@@ -3,6 +3,8 @@ import type { ChatState } from '@/Components/AiChat/Types/Chat';
 import type { StreamChunk } from '@/Components/AiChat/Types/WorkerProtocol';
 import { useRef } from 'react';
 import type { ChatSessionStore } from './UseChatState';
+import { USE_LOCAL_MODEL } from '../../ChatConfig';
+import { LocalChatWorker } from '../../LocalRag/LocalChatWorker';
 
 const ANIMATION_CHUNK_SIZE = 50;
 const ANIMATION_INTERVAL_MS = 30;
@@ -104,6 +106,10 @@ export const useChatReplies = ({ latest, runtime, patch, stopAnimation }: ChatSe
   };
 
   const ensureWorker = () => {
+    if (!runtime.current.worker && USE_LOCAL_MODEL) {
+      runtime.current.worker = new LocalChatWorker(receiveWorkerMessage);
+    }
+
     if (!runtime.current.worker) {
       const worker = new Worker(new URL('../../Worker/ChatWorker.ts', import.meta.url), { type: 'module' });
 

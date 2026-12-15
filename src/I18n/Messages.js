@@ -193,6 +193,11 @@ export const messages = {
       rateLimitExceeded: 'Przekroczono limit zapytan.',
       connectFailed: 'Nie udalo sie polaczyc z modelem. {message}',
       fetchFailed: 'Nie udalo sie pobrac odpowiedzi od AI. {message}',
+      local: {
+        badge: 'Qwen na telefonie',
+        modelMissing: 'Brak pliku modelu na telefonie. Wgraj plik GGUF jako: {message}',
+        failed: 'Lokalny model nie odpowiedzial. {message}',
+      },
       apiKey: {
         buttonAria: 'Edytuj klucz API',
         addShort: 'Dodaj klucz',
@@ -798,6 +803,11 @@ export const messages = {
       rateLimitExceeded: 'Request limit exceeded.',
       connectFailed: 'Could not connect to the model. {message}',
       fetchFailed: 'Could not fetch a response from AI. {message}',
+      local: {
+        badge: 'Qwen on device',
+        modelMissing: 'The model file is missing on the phone. Copy the GGUF file to: {message}',
+        failed: 'The on-device model did not respond. {message}',
+      },
       apiKey: {
         buttonAria: 'Edit API key',
         addShort: 'Add key',

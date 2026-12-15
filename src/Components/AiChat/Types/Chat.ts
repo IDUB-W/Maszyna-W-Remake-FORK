@@ -1,3 +1,4 @@
+import type { ChatWorkerLike } from '../LocalRag/LocalChatWorker';
 export enum ApiState {
   IDLE = 'idle',
   CHECKING = 'checking',
@@ -46,7 +47,7 @@ export interface ChatState {
 export type ChatStateUpdate = Partial<ChatState> | ((state: ChatState) => Partial<ChatState>);
 
 export interface ChatRuntime {
-  worker: Worker | null;
+  worker: ChatWorkerLike | null;
   animation: { messageId: string; timer: ReturnType<typeof setInterval> } | null;
   sessionId: string;
   requests: number[];

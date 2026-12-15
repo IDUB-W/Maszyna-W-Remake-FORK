@@ -4,7 +4,7 @@ import { ApiState } from '@/Components/AiChat/Types/Chat';
 import type { ChatWorkerRequest } from '@/Components/AiChat/Types/WorkerProtocol';
 import type { FormEvent } from 'react';
 import { useEffect } from 'react';
-import { API_URL, HEALTH_URL } from '../../ChatConfig';
+import { API_URL, HEALTH_URL, USE_LOCAL_MODEL } from '../../ChatConfig';
 import { checkChatHealth } from '../../Api/ChatHealth';
 import { persistMessages } from '../../Storage/ChatStorage';
 import { buildRequestHistory, createChatMessage, isCheckingModel, reserveRequestSlot } from '../../Helpers/ChatRequests';
@@ -82,7 +82,7 @@ export const useChatRequests = (
   const isActiveRequest = (token: number): boolean => runtime.current.alive && runtime.current.requestToken === token;
 
   const ensureModelAwake = async (token: number) => {
-    if (!HEALTH_URL) {
+    if (!HEALTH_URL || USE_LOCAL_MODEL) {
       return;
     }
 
@@ -141,7 +141,7 @@ export const useChatRequests = (
       return;
     }
 
-    if (!current.apiKey.trim()) {
+    if (!USE_LOCAL_MODEL && !current.apiKey.trim()) {
       openApiKeyModal();
       patch({ apiKeyError: t('aiChat.apiKey.missingError') });
       return;

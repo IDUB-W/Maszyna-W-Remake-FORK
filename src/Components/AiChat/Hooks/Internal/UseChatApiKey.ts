@@ -1,6 +1,7 @@
 import { useI18n } from '@/I18n/Hooks/UseI18n';
 import type { FormEvent } from 'react';
 import { useEffect } from 'react';
+import { USE_LOCAL_MODEL } from '../../ChatConfig';
 import { persistApiKey } from '../../Storage/ChatStorage';
 import type { ChatSessionStore } from './UseChatState';
 
@@ -8,8 +9,8 @@ import type { ChatSessionStore } from './UseChatState';
 export const useChatApiKey = (visible: boolean, { state, latest, patch }: ChatSessionStore) => {
   const { t } = useI18n();
 
-  const hasApiKey = Boolean(state.apiKey.trim());
-  const showApiKeyGate = !hasApiKey || state.showApiKeyModal;
+  const hasApiKey = USE_LOCAL_MODEL || Boolean(state.apiKey.trim());
+  const showApiKeyGate = !USE_LOCAL_MODEL && (!hasApiKey || state.showApiKeyModal);
 
   useEffect(() => {
     if (!visible) {

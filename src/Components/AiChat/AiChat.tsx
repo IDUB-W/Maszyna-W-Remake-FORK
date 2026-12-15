@@ -12,6 +12,7 @@ import ChatSuggestions from './Ui/ChatSuggestions';
 import { useChatSession } from './Hooks/UseChatSession';
 import { isCheckingModel } from './Helpers/ChatRequests';
 import { useChatPanel } from './Hooks/UseChatPanel';
+import { USE_LOCAL_MODEL } from './ChatConfig';
 
 const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '', onClose }: AiChatProps) => {
   const { t } = useI18n();
@@ -92,14 +93,20 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
         <header className="chatHeader">
           <div className="chatHeaderTitle">
             <h1>{title || t('aiChat.title')}</h1>
-            <span className={`apiKeyChip${hasApiKey ? ' apiKeyChipReady' : ''}`}>
-              {t(hasApiKey ? 'aiChat.apiKey.savedBadge' : 'aiChat.apiKey.requiredBadge')}
-            </span>
+            {USE_LOCAL_MODEL ? (
+              <span className="apiKeyChip apiKeyChipReady">{t('aiChat.local.badge')}</span>
+            ) : (
+              <span className={`apiKeyChip${hasApiKey ? ' apiKeyChipReady' : ''}`}>
+                {t(hasApiKey ? 'aiChat.apiKey.savedBadge' : 'aiChat.apiKey.requiredBadge')}
+              </span>
+            )}
           </div>
           <div className="headerBtns">
-            <button className="apiKeyBtn" type="button" onClick={openApiKeyModal} aria-label={t('aiChat.apiKey.buttonAria')}>
-              {t(hasApiKey ? 'aiChat.apiKey.changeShort' : 'aiChat.apiKey.addShort')}
-            </button>
+            {!USE_LOCAL_MODEL && (
+              <button className="apiKeyBtn" type="button" onClick={openApiKeyModal} aria-label={t('aiChat.apiKey.buttonAria')}>
+                {t(hasApiKey ? 'aiChat.apiKey.changeShort' : 'aiChat.apiKey.addShort')}
+              </button>
+            )}
             <button className="resetBtn" onClick={resetConversation} aria-label={t('aiChat.resetAria')}>
               <AiChatTrashIcon width="22" height="22" className="trashIcon" />
             </button>
