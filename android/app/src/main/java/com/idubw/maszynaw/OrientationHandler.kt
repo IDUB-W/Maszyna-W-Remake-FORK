@@ -7,6 +7,6 @@ class OrientationHandler(private val activity: Activity) {
 
     fun attach() {
         activity.requestedOrientation =
-                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                ActivityInfo.SCREEN_ORIENTATION_FULL_USER
     }
 }
