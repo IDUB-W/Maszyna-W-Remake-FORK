@@ -22,8 +22,10 @@ export function NativeBridge() {
     
     const body = document.body;
     body.style.transformOrigin = '0 0';
-    body.style.willChange = 'transform';
     body.style.setProperty('transition', 'none', 'important');
+    // No `will-change: transform` here: any transform (or will-change) on <body> makes it the
+    // containing block for `position: fixed` elements, so the AI chat panel and dialogs would
+    // stretch over the whole page height instead of the screen.
 
     let scale = 1;
     let tx = 0;
@@ -33,7 +35,10 @@ export function NativeBridge() {
     let lastY = 0;
 
     const applyTransform = () => {
-      body.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`;
+      // Without zoom leave <body> untransformed, so fixed panels stay pinned to the screen.
+      const zoomed = scale > 1 || tx !== 0 || ty !== 0;
+      body.style.transform = zoomed ? `translate3d(${tx}px, ${ty}px, 0) scale(${scale})` : '';
+      body.style.willChange = zoomed ? 'transform' : '';
     };
 
     const clamp = () => {

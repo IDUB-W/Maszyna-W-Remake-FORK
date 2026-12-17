@@ -35,7 +35,10 @@ export const useDialogFocus = (visible: boolean, locked: boolean) => {
       }
 
       const primaryInput = isLocked ? apiKeyInput.current : textInput.current;
-      if (primaryInput && !primaryInput.disabled) {
+      // On touch screens focusing the input pops up the on-screen keyboard, which covers most
+      // of the chat in landscape. There the keyboard should appear only after tapping the field.
+      const isTouchScreen = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+      if (primaryInput && !primaryInput.disabled && !isTouchScreen) {
         primaryInput.focus();
       } else {
         dialog.current?.focus();
