@@ -31,9 +31,10 @@ class LocalLlmPlugin : Plugin() {
         private const val TAG = "LocalLlm"
         private const val MODEL_FILE_NAME = "qwen.gguf"
 
-        // Same settings as rag-llm-model-comparison/main.py (temperature 0, num_predict 300, num_ctx 4096).
-        private const val MAX_TOKENS = 300
-        private const val CONTEXT_LENGTH = 4096
+        // Answers are max 3 sentences (~100 tokens), so 160 leaves headroom without long rambles.
+        private const val MAX_TOKENS = 160
+        // Prompt (question + 3 trimmed fragments) is ~600 tokens, so 2048 is plenty.
+        private const val CONTEXT_LENGTH = 2048
 
         // Qwen non-thinking mode: an empty reasoning block makes the model answer directly.
         private const val EMPTY_THINK_BLOCK = "<think>\n\n</think>\n\n"
@@ -166,11 +167,13 @@ class LocalLlmPlugin : Plugin() {
         }
 
         LlamaBridge.updateGenerateParams(
-            temperature = 0f,
+            // Qwen's recommended non-thinking sampling. Greedy decoding (temperature 0) made the
+            // 0.8B model fall into loops like "A, S, A, S, ..." on the phone.
+            temperature = 0.7f,
             maxTokens = MAX_TOKENS,
-            topP = 0.95f,
-            topK = 40,
-            repeatPenalty = 1.1f,
+            topP = 0.8f,
+            topK = 20,
+            repeatPenalty = 1.15f,
             contextLength = CONTEXT_LENGTH,
             numThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4),
             useMmap = true,

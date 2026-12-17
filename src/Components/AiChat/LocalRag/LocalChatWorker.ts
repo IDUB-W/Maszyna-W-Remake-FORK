@@ -14,6 +14,19 @@ const NO_CONTEXT_ANSWER = 'Nie znalazłem tej informacji w podanych materiałach
 /** Removes Qwen reasoning blocks, including one that is still open while streaming. */
 const stripThinking = (text: string) => text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trimStart();
 
+// A short pattern repeated many times at the end, e.g. "A, S, A, S, A, S, ...".
+const REPETITION_TAIL = /([\s\S]{1,40}?)\1{5,}$/;
+
+/** Returns the text without the repeated tail, or null when the model is not looping. */
+export const cutRepetition = (text: string): string | null => {
+  const match = REPETITION_TAIL.exec(text);
+  if (!match || match[0].length < 30) {
+    return null;
+  }
+  // Keep the text up to the first repetition and close it with an ellipsis.
+  return `${text.slice(0, match.index + match[1].length).replace(/[\s,;:]+$/, '')}…`;
+};
+
 /**
  * Mobile replacement for ChatWorker: answers from the bundled materials (RAG)
  * with Qwen running on the phone. Emits the same StreamChunk messages as the
@@ -67,24 +80,44 @@ export class LocalChatWorker implements ChatWorkerLike {
       }
 
       let streamed = '';
+      let loopCut: string | null = null;
+
       tokenListener = await NativeLocalLlm.addListener('token', ({ text }) => {
-        if (!this.isActive(messageId)) {
+        if (!this.isActive(messageId) || loopCut !== null) {
           return;
         }
         streamed += text;
         const visible = stripThinking(streamed);
+
+        // Small models sometimes get stuck repeating; stop early instead of waiting for the token limit.
+        loopCut = cutRepetition(visible);
+        if (loopCut !== null) {
+          void NativeLocalLlm.cancel();
+          this.publish({ messageId, text: loopCut, streaming: true });
+          return;
+        }
+
         if (visible) {
           this.publish({ messageId, text: visible, streaming: true });
         }
       });
 
-      const result = await NativeLocalLlm.generate({ prompt: buildRagPrompt(query, hits) });
+      let generated: string;
+      try {
+        generated = (await NativeLocalLlm.generate({ prompt: buildRagPrompt(query, hits) })).text;
+      } catch (error) {
+        // Cancelling because of a loop may end the native call with an error; the cut text is still the answer.
+        if (loopCut === null) {
+          throw error;
+        }
+        generated = loopCut;
+      }
 
       if (!this.isActive(messageId)) {
         return;
       }
 
-      const answer = stripThinking(result.text).trim() || NO_CONTEXT_ANSWER;
+      const answer = (loopCut ?? stripThinking(generated)).trim() || NO_CONTEXT_ANSWER;
       const sources = formatRagSources(hits)
         .map((source) => `- ${source}`)
         .join('\n');
