@@ -17,13 +17,11 @@ interface CommandEditorPanelProps {
     | 'selected'
     | 'matchingCommand'
     | 'changeInput'
-    | 'saveCommand'
     | 'deleteCommand'
-    | 'cancelNameEdit'
-    | 'confirmNameEdit'
+    | 'startEdit'
+    | 'saveEdit'
+    | 'cancelEdit'
     | 'addCommand'
-    | 'startCodeEdit'
-    | 'startNameEdit'
     | 'setEditCommandField'
     | 'setNewCommandLines'
     | 'placeholder'
@@ -44,13 +42,11 @@ export const CommandEditorPanel = ({ catalog, files }: CommandEditorPanelProps) 
     selected,
     matchingCommand,
     changeInput,
-    saveCommand,
     deleteCommand,
-    cancelNameEdit,
-    confirmNameEdit,
+    startEdit,
+    saveEdit,
+    cancelEdit,
     addCommand,
-    startCodeEdit,
-    startNameEdit,
     setEditCommandField,
     setNewCommandLines,
     placeholder,
@@ -73,8 +69,9 @@ export const CommandEditorPanel = ({ catalog, files }: CommandEditorPanelProps) 
           selected={selected}
           editCommandEnabled={editCommandEnabled}
           deleteCommand={deleteCommand}
-          startCodeEdit={startCodeEdit}
-          saveCommand={saveCommand}
+          startEdit={startEdit}
+          saveEdit={saveEdit}
+          cancelEdit={cancelEdit}
         />
         <CommandNameEditor
           commandInputValue={commandInputValue}
@@ -82,9 +79,8 @@ export const CommandEditorPanel = ({ catalog, files }: CommandEditorPanelProps) 
           hasMatchingCommand={Boolean(matchingCommand)}
           placeholder={placeholder}
           changeInput={changeInput}
-          confirmNameEdit={confirmNameEdit}
-          cancelNameEdit={cancelNameEdit}
-          startNameEdit={startNameEdit}
+          saveEdit={saveEdit}
+          cancelEdit={cancelEdit}
           addCommand={addCommand}
         />
         <div data-editor-command-list="" className="fileActions">

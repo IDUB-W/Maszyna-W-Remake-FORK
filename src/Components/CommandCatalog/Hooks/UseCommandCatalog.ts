@@ -111,6 +111,9 @@ export const useCommandCatalog = ({ commandList = [], codeBits = 6, onUpdateComm
     if (!selected) {
       return;
     }
+    if (!window.confirm(t('commandList.confirmDelete', { name: selected.name }))) {
+      return;
+    }
     const next = localList.filter((_, index) => index !== selectedCommand);
     fullListRef.current = fullListRef.current.filter((command) => command.name !== selected.name);
     const nextIndex = next.length ? Math.min(selectedCommand ?? 0, next.length - 1) : null;
@@ -204,6 +207,57 @@ export const useCommandCatalog = ({ commandList = [], codeBits = 6, onUpdateComm
     draft.resetImportedDraft(next[0]?.name || '');
   };
 
+  /** One "Edit" mode for both the name and the microcode of the selected command. */
+  const startEdit = () => {
+    if (!selected) {
+      return;
+    }
+    draft.startCodeEdit(selected.lines || '');
+    draft.startNameEdit(selected.name);
+    draft.updateCommandInput(selected.name);
+  };
+
+  const cancelEdit = () => {
+    draft.stopCodeEdit();
+    draft.cancelNameEdit();
+  };
+
+  /** Saves the new name and microcode together, so neither change overwrites the other. */
+  const saveEdit = () => {
+    if (!selected || selectedCommand == null) {
+      return;
+    }
+    const originalName = selected.name;
+    const originalKey = normalizeMnemonicToken(originalName, 'lower');
+    const nextName = commandInputValue.trim();
+    if (!nextName) {
+      alert(t('commandList.errors.emptyName'));
+      draft.restoreNameDraft();
+      return;
+    }
+    if (
+      fullListRef.current.some(
+        (command) =>
+          normalizeMnemonicToken(command.name, 'lower') !== originalKey &&
+          normalizeMnemonicToken(command.name, 'lower') === normalizeMnemonicToken(nextName, 'lower')
+      )
+    ) {
+      alert(t('commandList.errors.duplicate', { name: nextName }));
+      draft.restoreNameDraft();
+      return;
+    }
+    const update = (command: RuntimeCommand) => ({ ...command, name: nextName, lines: editCommandField });
+    const next = localList.map((command, index) => (index === selectedCommand ? update(command) : command));
+    fullListRef.current = fullListRef.current.map((command) =>
+      normalizeMnemonicToken(command.name, 'lower') === originalKey ? update(command) : command
+    );
+    setLocalList(next);
+    draft.stopCodeEdit();
+    draft.updateCommandInput(nextName);
+    draft.finishNameEdit();
+    emitUpdate(next);
+  };
+
   const startCodeEdit = () => {
     if (!selected) {
       return;
@@ -242,6 +296,9 @@ export const useCommandCatalog = ({ commandList = [], codeBits = 6, onUpdateComm
     changeInput,
     saveCommand,
     deleteCommand,
+    startEdit,
+    saveEdit,
+    cancelEdit,
     cancelNameEdit,
     confirmNameEdit,
     addCommand,

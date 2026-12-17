@@ -9,22 +9,20 @@ interface CommandNameEditorProps {
   hasMatchingCommand: boolean;
   placeholder: string;
   changeInput: Update<string>;
-  confirmNameEdit: Action;
-  cancelNameEdit: Action;
-  startNameEdit: Action;
+  saveEdit: Action;
+  cancelEdit: Action;
   addCommand: Action;
 }
 
-/** Renders the command name draft, keyboard shortcuts and name editing actions. */
+/** Renders the command name input. Renaming happens through the shared "Edit" button next to the microcode. */
 export const CommandNameEditor = ({
   commandInputValue,
   isEditingName,
   hasMatchingCommand,
   placeholder,
   changeInput,
-  confirmNameEdit,
-  cancelNameEdit,
-  startNameEdit,
+  saveEdit,
+  cancelEdit,
   addCommand,
 }: CommandNameEditorProps) => {
   const { t } = useI18n();
@@ -34,10 +32,10 @@ export const CommandNameEditor = ({
     }
     if (event.key === 'Enter') {
       event.preventDefault();
-      confirmNameEdit();
+      saveEdit();
     } else if (event.key === 'Escape') {
       event.preventDefault();
-      cancelNameEdit();
+      cancelEdit();
     }
   };
 
@@ -54,38 +52,7 @@ export const CommandNameEditor = ({
           className="commandInput"
         />
       </div>
-      {isEditingName ? (
-        <div data-editor-command-list="" className="editingButtons">
-          <button
-            data-editor-command-list=""
-            onClick={confirmNameEdit}
-            title={t('commandList.confirmTitle')}
-            className="execution-btn execution-btn--run"
-          >
-            <ActionIcon name="confirm" />
-            <span data-editor-command-list="">{t('commandList.confirm')}</span>
-          </button>
-          <button
-            data-editor-command-list=""
-            onClick={cancelNameEdit}
-            title={t('commandList.cancelTitle')}
-            className="execution-btn execution-btn--run"
-          >
-            <ActionIcon name="cancel" />
-            <span data-editor-command-list="">{t('commandList.cancel')}</span>
-          </button>
-        </div>
-      ) : hasMatchingCommand ? (
-        <button
-          data-editor-command-list=""
-          onClick={startNameEdit}
-          title={t('commandList.editNameTitle')}
-          className="execution-btn execution-btn--run"
-        >
-          <ActionIcon name="edit" />
-          <span data-editor-command-list="">{t('commandList.edit')}</span>
-        </button>
-      ) : (
+      {!isEditingName && !hasMatchingCommand && (
         <button
           data-editor-command-list=""
           onClick={addCommand}

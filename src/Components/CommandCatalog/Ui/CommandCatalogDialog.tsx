@@ -57,7 +57,12 @@ export const CommandCatalogDialog = ({ catalog, files, className = '', onClose, 
               type="button"
               data-editor-command-list=""
               key={index}
-              onClick={() => selectCommand(index)}
+              onClick={() => {
+                selectCommand(index);
+                // On narrow screens the command content sits above the list, so after picking a command
+                // far down the list, scroll back up to show it (otherwise it looks like nothing happened).
+                dialog.current?.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               className={`execution-btn execution-btn--run${selectedCommand === index ? ' selected' : ''}`}
             >
               <span data-editor-command-list="">{collectCommandAliases(command, { locale }).preferred[0]}</span>

@@ -58,8 +58,9 @@ interface CommandCodeActionsProps {
   selected: SelectedCode;
   editCommandEnabled: boolean;
   deleteCommand: Action;
-  startCodeEdit: Action;
-  saveCommand: Action;
+  startEdit: Action;
+  saveEdit: Action;
+  cancelEdit: Action;
 }
 
 /** Renders code actions in their original toolbar position, outside the code input wrapper. */
@@ -67,8 +68,9 @@ export const CommandCodeActions = ({
   selected,
   editCommandEnabled,
   deleteCommand,
-  startCodeEdit,
-  saveCommand,
+  startEdit,
+  saveEdit,
+  cancelEdit,
 }: CommandCodeActionsProps) => {
   const { t } = useI18n();
   return (
@@ -84,24 +86,38 @@ export const CommandCodeActions = ({
             <ActionIcon name="trash" />
             <span data-editor-command-list="">{t('commandList.delete')}</span>
           </button>
-          <button
-            data-editor-command-list=""
-            onClick={startCodeEdit}
-            disabled={!selected || editCommandEnabled}
-            title={t('commandList.editTitle')}
-            className="execution-btn execution-btn--run"
-          >
-            <span data-editor-command-list="">{t('commandList.edit')}</span>
-          </button>
-          <button
-            data-editor-command-list=""
-            onClick={saveCommand}
-            disabled={!editCommandEnabled}
-            title={t('commandList.saveTitle')}
-            className="execution-btn execution-btn--run"
-          >
-            <span data-editor-command-list="">{t('commandList.save')}</span>
-          </button>
+          {editCommandEnabled ? (
+            <>
+              <button
+                data-editor-command-list=""
+                onClick={saveEdit}
+                title={t('commandList.saveTitle')}
+                className="execution-btn execution-btn--run"
+              >
+                <ActionIcon name="confirm" />
+                <span data-editor-command-list="">{t('commandList.save')}</span>
+              </button>
+              <button
+                data-editor-command-list=""
+                onClick={cancelEdit}
+                title={t('commandList.cancelTitle')}
+                className="execution-btn execution-btn--run"
+              >
+                <ActionIcon name="cancel" />
+                <span data-editor-command-list="">{t('commandList.cancel')}</span>
+              </button>
+            </>
+          ) : (
+            <button
+              data-editor-command-list=""
+              onClick={startEdit}
+              title={t('commandList.editTitle')}
+              className="execution-btn execution-btn--run"
+            >
+              <ActionIcon name="edit" />
+              <span data-editor-command-list="">{t('commandList.edit')}</span>
+            </button>
+          )}
         </div>
       )}
     </>
