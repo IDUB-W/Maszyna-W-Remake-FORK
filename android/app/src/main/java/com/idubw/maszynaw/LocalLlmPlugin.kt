@@ -11,6 +11,9 @@ import com.llamatik.core.platform.LlamaBridge
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Runs the Qwen model on the phone (llama.cpp through the Llamatik library).
@@ -30,6 +33,7 @@ class LocalLlmPlugin : Plugin() {
     companion object {
         private const val TAG = "LocalLlm"
         private const val MODEL_FILE_NAME = "qwen.gguf"
+        private const val MODEL_URL = "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf"
 
         // Answers are max 3 sentences (~100 tokens), so 160 leaves headroom without long rambles.
         private const val MAX_TOKENS = 160
@@ -45,6 +49,11 @@ class LocalLlmPlugin : Plugin() {
 
     @Volatile
     private var loaded = false
+
+    private val downloadExecutor = Executors.newSingleThreadExecutor()
+
+    @Volatile
+    private var cancelDownloadRequested = false
 
     private fun modelFile(): File {
         val directory = context.getExternalFilesDir("models") ?: File(context.filesDir, "models")
@@ -185,6 +194,7 @@ class LocalLlmPlugin : Plugin() {
         val started = System.currentTimeMillis()
         val result = LlamaBridge.initGenerateModel(file.absolutePath)
         Log.d(TAG, "Model loaded in ${System.currentTimeMillis() - started} ms, result=$result")
+        if (!result) throw IllegalStateException("MODEL_INIT_FAILED: ${file.absolutePath}")
         loaded = true
     }
 
@@ -197,6 +207,129 @@ class LocalLlmPlugin : Plugin() {
             }
             loaded = false
         }
+        cancelDownloadRequested = true
+        downloadExecutor.shutdownNow()
         super.handleOnDestroy()
+    }
+
+    @PluginMethod
+    fun downloadModel(call: PluginCall) {
+        val urlString = call.getString("url")?.takeIf { it.isNotBlank() } ?: MODEL_URL
+        cancelDownloadRequested = false
+
+        downloadExecutor.execute {
+            val target = modelFile()
+            if (target.isFile && target.length() > 0L) {
+                val result = JSObject()
+                result.put("modelPath", target.absolutePath)
+                result.put("size", target.length())
+                call.resolve(result)
+                return@execute
+            }
+
+            val partFile = File(target.parentFile, "$MODEL_FILE_NAME.part")
+            var activeConn: HttpURLConnection? = null
+            try {
+                var currentUrl = URL(urlString)
+                var redirects = 0
+                while (true) {
+                    val c = (currentUrl.openConnection() as HttpURLConnection).apply {
+                        instanceFollowRedirects = false
+                        connectTimeout = 15_000
+                        readTimeout = 30_000
+                    }
+                    activeConn = c
+                    val code = c.responseCode
+                    if (code in listOf(301, 302, 303, 307, 308)) {
+                        val location = c.getHeaderField("Location")
+                            ?: throw IllegalStateException("REDIRECT_WITHOUT_LOCATION")
+                        c.disconnect()
+                        activeConn = null
+                        if (++redirects > 5) throw IllegalStateException("TOO_MANY_REDIRECTS")
+                        currentUrl = URL(currentUrl, location)
+                        continue
+                    }
+                    if (code !in 200..299) {
+                        throw IllegalStateException("HTTP_$code")
+                    }
+                    break
+                }
+
+                val connection = activeConn ?: throw IllegalStateException("NO_CONNECTION")
+                val total = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
+                var downloaded = 0L
+                var lastPercent = -1
+
+                connection.inputStream.use { input ->
+                    FileOutputStream(partFile).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            if (cancelDownloadRequested) {
+                                throw IllegalStateException("DOWNLOAD_CANCELLED")
+                            }
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            output.write(buffer, 0, read)
+                            downloaded += read
+
+                            val percent = if (total > 0) ((downloaded * 100) / total).toInt() else -1
+                            if (percent != lastPercent && percent >= 0) {
+                                lastPercent = percent
+                                val event = JSObject()
+                                event.put("downloaded", downloaded)
+                                event.put("total", total)
+                                event.put("percent", percent)
+                                notifyListeners("downloadProgress", event)
+                            }
+                        }
+                    }
+                }
+
+                if (downloaded == 0L || (total > 0 && downloaded != total)) {
+                    throw IllegalStateException("INCOMPLETE_DOWNLOAD: $downloaded/$total")
+                }
+                if (target.exists()) target.delete()
+                if (!partFile.renameTo(target)) {
+                    throw IllegalStateException("RENAME_FAILED")
+                }
+
+                val result = JSObject()
+                result.put("modelPath", target.absolutePath)
+                result.put("size", target.length())
+                call.resolve(result)
+            } catch (error: Exception) {
+                partFile.delete()
+                Log.e(TAG, "Download failed", error)
+                call.reject(error.message ?: "DOWNLOAD_FAILED", error)
+            } finally {
+                activeConn?.disconnect()
+            }
+        }
+    }
+
+    @PluginMethod
+    fun cancelDownload(call: PluginCall) {
+        cancelDownloadRequested = true
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun deleteModel(call: PluginCall) {
+        cancelDownloadRequested = true
+        executor.execute {
+            if (loaded) {
+                try {
+                    LlamaBridge.shutdown()
+                } catch (_: Exception) {
+                }
+                loaded = false
+            }
+            val target = modelFile()
+            File(target.parentFile, "$MODEL_FILE_NAME.part").delete()
+            val deleted = !target.exists() || target.delete()
+            val result = JSObject()
+            result.put("deleted", deleted)
+            call.resolve(result)
+        }
     }
 }

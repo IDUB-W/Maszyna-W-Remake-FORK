@@ -1,9 +1,11 @@
 'use client';
 
+import { useEffect, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { useI18n } from '@/I18n/Hooks/UseI18n';
 import { ApiState } from '@/Components/AiChat/Types/Chat';
 import type { AiChatProps } from '@/Components/AiChat/Types/Props';
-import type { FormEvent, KeyboardEvent, MouseEvent } from 'react';
+import { NativeLocalLlm } from '@/Shared/Native/NativeLocalLlm';
 import AiChatTrashIcon from './Ui/AiChatTrashIcon';
 import ApiKeyDialog from './Ui/ApiKeyDialog';
 import ChatComposer from './Ui/ChatComposer';
@@ -33,6 +35,95 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
   } = session;
   const panel = useChatPanel(visible, showApiKeyGate, state.messages);
 
+  const [modelPresent, setModelPresent] = useState<boolean | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadPercent, setDownloadPercent] = useState(0);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!USE_LOCAL_MODEL || !Capacitor.isNativePlatform()) {
+      return;
+    }
+
+    let active = true;
+    let handle: PluginListenerHandle | undefined;
+
+    NativeLocalLlm.addListener('downloadProgress', (event) => {
+      if (active) {
+        setDownloadPercent(event.percent);
+      }
+    })
+      .then((h) => {
+        if (active) {
+          handle = h;
+        } else {
+          void h.remove();
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+      void handle?.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!visible || !USE_LOCAL_MODEL || !Capacitor.isNativePlatform()) {
+      return;
+    }
+
+    let active = true;
+    NativeLocalLlm.getStatus()
+      .then((s) => {
+        if (active) {
+          setModelPresent(s.modelPresent);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setModelPresent(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [visible]);
+
+  const startDownload = async () => {
+    setDownloadError(null);
+    setDownloading(true);
+    setDownloadPercent(0);
+    try {
+      await NativeLocalLlm.downloadModel();
+      const status = await NativeLocalLlm.getStatus();
+      setModelPresent(status.modelPresent);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (!msg.includes('DOWNLOAD_CANCELLED')) {
+        setDownloadError(msg);
+      }
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const cancelLocalDownload = () => {
+    void NativeLocalLlm.cancelDownload();
+  };
+
+  const removeLocalModel = async () => {
+    setDownloadError(null);
+    try {
+      await NativeLocalLlm.deleteModel();
+      setModelPresent(false);
+      setDownloadPercent(0);
+    } catch (error) {
+      setDownloadError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
   const closeOverlay = (event: MouseEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget) {
       onClose?.();
@@ -59,7 +150,7 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
 
   const selectSuggestion = (text: string) => {
     patch({ text });
-    if (!hasApiKey) {
+    if (!USE_LOCAL_MODEL && !hasApiKey) {
       openApiKeyModal();
     } else {
       panel.focusPrimary();
@@ -107,6 +198,11 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
                 {t(hasApiKey ? 'aiChat.apiKey.changeShort' : 'aiChat.apiKey.addShort')}
               </button>
             )}
+            {USE_LOCAL_MODEL && modelPresent && !downloading && (
+              <button className="apiKeyBtn" type="button" onClick={removeLocalModel}>
+                Usuń model
+              </button>
+            )}
             <button className="resetBtn" onClick={resetConversation} aria-label={t('aiChat.resetAria')}>
               <AiChatTrashIcon width="22" height="22" className="trashIcon" />
             </button>
@@ -116,6 +212,26 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
           </div>
         </header>
         <div className={`chatBody${showApiKeyGate ? ' chatBodyLocked' : ''}`}>
+          {USE_LOCAL_MODEL && (modelPresent === false || downloading || downloadError) && (
+            <div className="healthBanner localModelBanner">
+              {downloading ? (
+                <>
+                  <span>Pobieranie modelu: {downloadPercent}%</span>
+                  <progress max={100} value={downloadPercent} />
+                  <button className="apiKeyBtn" type="button" onClick={cancelLocalDownload}>
+                    Anuluj
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span>{downloadError ? `Błąd: ${downloadError}` : 'Brak lokalnego modelu (~533 MB)'}</span>
+                  <button className="apiKeyBtn" type="button" onClick={startDownload}>
+                    Pobierz model
+                  </button>
+                </>
+              )}
+            </div>
+          )}
           <div id="conversation" ref={panel.conversation} inert={showApiKeyGate}>
             {isCheckingModel(state.apiState) && (
               <div className="healthBanner">

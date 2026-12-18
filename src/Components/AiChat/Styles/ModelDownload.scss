@@ -1,0 +1,12 @@
+.localModelBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+
+  progress {
+    flex: 1 1 120px;
+    min-width: 100px;
+  }
+}
