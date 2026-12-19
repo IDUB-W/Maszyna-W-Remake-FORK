@@ -5,10 +5,20 @@ import type { RateLimit } from '@/Components/AiChat/Types/Chat';
 // Web keeps using the Gemini backend.
 export const USE_LOCAL_MODEL = Capacitor.isNativePlatform();
 
+export type ApiProvider = 'gemini-direct' | 'proxy';
+// 'gemini-direct': no own server (direct HTTPS calls to Google Gemini API with user's key).
+// 'proxy': cloud backend 
+export const API_PROVIDER: ApiProvider =
+  process.env.NEXT_PUBLIC_API_PROVIDER === 'proxy' ? 'proxy' : 'gemini-direct';
+
+export const GEMINI_MODEL = process.env.NEXT_PUBLIC_GEMINI_MODEL || 'gemini-3.5-flash-lite';
+
 export const STORAGE_VERSION = 1;
 export const STORAGE_KEY = 'aiChat.messages';
 export const API_KEY_STORAGE_KEY = 'aiChat.apiKey';
 export const AI_MODE_STORAGE_KEY = 'aiChat.mode';
+export const AI_CONSENT_STORAGE_KEY = 'aiChat.apiConsent';
+export const AI_REPORTS_STORAGE_KEY = 'aiChat.reports';
 export const WIDTH_KEY = 'aiChat.panelWidth';
 export const SESSION_KEY = 'aiChat.sessionId';
 

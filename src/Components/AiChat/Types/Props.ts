@@ -42,6 +42,10 @@ export interface ApiKeyDialogProps {
   saveApiKey: FormEventHandler<HTMLFormElement>;
   clearApiKey: Action;
   inputRef: RefObject<HTMLInputElement | null>;
+  consentTermsAccepted: boolean;
+  consentDataAccepted: boolean;
+  toggleConsentTerms: () => void;
+  toggleConsentData: () => void;
 }
 
 export interface ChatConversationProps {

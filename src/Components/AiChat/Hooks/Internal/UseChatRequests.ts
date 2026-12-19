@@ -4,7 +4,7 @@ import { ApiState } from '@/Components/AiChat/Types/Chat';
 import type { ChatWorkerRequest } from '@/Components/AiChat/Types/WorkerProtocol';
 import type { FormEvent } from 'react';
 import { useEffect } from 'react';
-import { API_URL, HEALTH_URL, USE_LOCAL_MODEL } from '../../ChatConfig';
+import { API_PROVIDER, API_URL, HEALTH_URL, USE_LOCAL_MODEL } from '../../ChatConfig';
 import { checkChatHealth } from '../../Api/ChatHealth';
 import { persistMessages } from '../../Storage/ChatStorage';
 import { buildRequestHistory, createChatMessage, isCheckingModel, reserveRequestSlot } from '../../Helpers/ChatRequests';
@@ -82,7 +82,7 @@ export const useChatRequests = (
   const isActiveRequest = (token: number): boolean => runtime.current.alive && runtime.current.requestToken === token;
 
   const ensureModelAwake = async (token: number, isLocalMode: boolean) => {
-    if (!HEALTH_URL || isLocalMode) {
+    if (!HEALTH_URL || isLocalMode || API_PROVIDER === 'gemini-direct') {
       return;
     }
 
@@ -136,16 +136,20 @@ export const useChatRequests = (
 
     const current = latest.current;
     const query = current.text.trim();
-    const isLocalMode = USE_LOCAL_MODEL && current.mode === 'local';
+    const isLocalMode = USE_LOCAL_MODEL && (current.mode === 'local');
     const cannotSend = !query || current.currentAiMessageId !== null || isCheckingModel(current.apiState);
 
     if (cannotSend) {
       return;
     }
 
-    if (!isLocalMode && !current.apiKey.trim()) {
+    if (!isLocalMode && (!current.apiKey.trim() || !current.apiConsentAccepted)) {
       openApiKeyModal();
-      patch({ apiKeyError: t('aiChat.apiKey.missingError') });
+      patch({
+        apiKeyError: !current.apiKey.trim()
+          ? t('aiChat.apiKey.missingError')
+          : 'Zaznacz obie wymagane zgody, zanim wyślesz pytanie do Gemini API.',
+      });
       return;
     }
 
@@ -166,7 +170,7 @@ export const useChatRequests = (
       generalError: '',
       messages: [...current.messages, userMessage],
       text: '',
-      apiState: isLocalMode ? ApiState.IDLE : ApiState.CHECKING,
+      apiState: isLocalMode || API_PROVIDER === 'gemini-direct' ? ApiState.IDLE : ApiState.CHECKING,
     });
 
     try {

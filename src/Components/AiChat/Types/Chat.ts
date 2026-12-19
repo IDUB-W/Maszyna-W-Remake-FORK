@@ -17,6 +17,14 @@ export interface ChatMessage {
   timestamp: number;
 }
 
+export interface AiReplyReport {
+  id: string;
+  messageId: string;
+  messagePreview: string;
+  reason: string;
+  createdAt: number;
+}
+
 export interface HealthResponse {
   upstream_ok?: boolean;
   status?: string;
@@ -36,6 +44,9 @@ export interface ChatState {
   apiKey: string;
   apiKeyDraft: string;
   apiKeyError: string;
+  apiConsentAccepted: boolean;
+  apiConsentTermsDraft: boolean;
+  apiConsentDataDraft: boolean;
   showApiKeyModal: boolean;
   showApiKeyValue: boolean;
 

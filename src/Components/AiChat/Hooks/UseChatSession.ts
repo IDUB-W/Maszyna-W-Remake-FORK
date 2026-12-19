@@ -47,6 +47,8 @@ export const useChatSession = (visible: boolean) => {
       apiState: ApiState.IDLE,
       generalError: '',
       apiKeyError: '',
+      apiConsentTermsDraft: previous.apiConsentAccepted,
+      apiConsentDataDraft: previous.apiConsentAccepted,
       showApiKeyModal: false,
       showApiKeyValue: false,
       apiKeyDraft: previous.apiKey,

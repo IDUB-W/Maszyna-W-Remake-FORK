@@ -3,7 +3,8 @@ import type { AiMode, ChatState } from '@/Components/AiChat/Types/Chat';
 import type { StreamChunk } from '@/Components/AiChat/Types/WorkerProtocol';
 import { useRef } from 'react';
 import type { ChatSessionStore } from './UseChatState';
-import { USE_LOCAL_MODEL } from '../../ChatConfig';
+import { API_PROVIDER, USE_LOCAL_MODEL } from '../../ChatConfig';
+import { DirectGeminiWorker } from '../../Worker/DirectGeminiWorker';
 import { LocalChatWorker } from '../../LocalRag/LocalChatWorker';
 
 const ANIMATION_CHUNK_SIZE = 50;
@@ -105,14 +106,23 @@ export const useChatReplies = ({ latest, runtime, patch, stopAnimation }: ChatSe
     }
   };
 
-  const ensureWorker = (mode: AiMode = USE_LOCAL_MODEL && latest.current.mode === 'local' ? 'local' : 'api') => {
-    if (runtime.current.worker && runtime.current.workerMode !== mode) {
+const ensureWorker = (
+    mode: AiMode = USE_LOCAL_MODEL && (latest.current.mode === 'local') ? 'local' : 'api'
+  ) => {
+    const targetMode: AiMode = USE_LOCAL_MODEL && mode === 'local' ? 'local' : 'api';
+    
+    if (runtime.current.worker && runtime.current.workerMode !== targetMode) {
       runtime.current.worker.terminate();
       runtime.current.worker = null;
       runtime.current.workerMode = null;
     }
 
-    if (!runtime.current.worker && mode === 'local') {
+    if (!runtime.current.worker && API_PROVIDER === 'gemini-direct' && targetMode !== 'local') {
+      runtime.current.worker = new DirectGeminiWorker(receiveWorkerMessage);
+      runtime.current.workerMode = 'api';
+    }
+    
+    if (!runtime.current.worker && targetMode === 'local') {
       runtime.current.worker = new LocalChatWorker(receiveWorkerMessage);
       runtime.current.workerMode = 'local';
     }

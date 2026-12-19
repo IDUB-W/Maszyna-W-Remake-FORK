@@ -45,3 +45,81 @@
   }
 }
 
+.apiConsentBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 12px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  text-align: left;
+}
+
+.apiConsentLabel {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.88);
+  cursor: pointer;
+
+  input[type='checkbox'] {
+    flex: 0 0 auto;
+    margin-top: 2px;
+  }
+}
+
+.reportReplyWrap {
+  margin-top: 6px;
+}
+
+.reportReplyTrigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.reportReplyDone {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 11px;
+  color: rgba(147, 197, 253, 0.85);
+}
+
+.reportReplyForm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+
+  select {
+    padding: 6px;
+    border-radius: 6px;
+    background: #1f2937;
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    font-size: 12px;
+  }
+}
+
+.reportReplyContact {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.reportReplyActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

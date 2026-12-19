@@ -14,7 +14,7 @@ import ChatSuggestions from './Ui/ChatSuggestions';
 import { useChatSession } from './Hooks/UseChatSession';
 import { isCheckingModel } from './Helpers/ChatRequests';
 import { useChatPanel } from './Hooks/UseChatPanel';
-import { USE_LOCAL_MODEL } from './ChatConfig';
+import {USE_LOCAL_MODEL } from './ChatConfig';
 
 const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '', onClose }: AiChatProps) => {
   const { t } = useI18n();
@@ -29,6 +29,8 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
     inputDisabled,
     openApiKeyModal,
     closeApiKeyModal,
+    toggleConsentTerms,
+    toggleConsentData,
     saveApiKey,
     clearApiKey,
     cancelResponse,
@@ -36,6 +38,7 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
     sendUserMessage,
   } = session;
   const panel = useChatPanel(visible, showApiKeyGate, state.messages);
+  const apiReady = hasApiKey && state.apiConsentAccepted;
 
   const [modelPresent, setModelPresent] = useState<boolean | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -138,7 +141,7 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
     }
 
     event.stopPropagation();
-    if (state.showApiKeyModal && hasApiKey) {
+    if (state.showApiKeyModal && apiReady) {
       closeApiKeyModal();
     } else {
       onClose?.();
@@ -152,7 +155,7 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
 
   const selectSuggestion = (text: string) => {
     patch({ text });
-    if (!isLocalMode && !hasApiKey) {
+    if (!isLocalMode && !apiReady) {
       openApiKeyModal();
     } else {
       panel.focusPrimary();
@@ -160,8 +163,9 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
   };
 
   const saveKeyAndFocus = (event: FormEvent<HTMLFormElement>) => {
-    saveApiKey(event);
-    panel.focusPrimary();
+    if (saveApiKey(event)) {
+      panel.focusPrimary();
+    }
   };
 
   if (!visible) {
@@ -189,8 +193,8 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
             {isLocalMode ? (
               <span className="apiKeyChip apiKeyChipReady">{t('aiChat.local.badge')}</span>
             ) : (
-              <span className={`apiKeyChip${hasApiKey ? ' apiKeyChipReady' : ''}`}>
-                {t(hasApiKey ? 'aiChat.apiKey.savedBadge' : 'aiChat.apiKey.requiredBadge')}
+              <span className={`apiKeyChip${apiReady ? ' apiKeyChipReady' : ''}`}>
+                {t(apiReady ? 'aiChat.apiKey.savedBadge' : 'aiChat.apiKey.requiredBadge')}
               </span>
             )}
           </div>
@@ -288,10 +292,14 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
               showApiKeyValue={state.showApiKeyValue}
               updateApiKeyDraft={updateApiKeyDraft}
               toggleKeyVisibility={toggleKeyVisibility}
-              hasApiKey={hasApiKey}
+              hasApiKey={apiReady}
               closeApiKeyModal={closeApiKeyModal}
               saveApiKey={saveKeyAndFocus}
               clearApiKey={clearApiKey}
+              consentTermsAccepted={state.apiConsentTermsDraft}
+              consentDataAccepted={state.apiConsentDataDraft}
+              toggleConsentTerms={toggleConsentTerms}
+              toggleConsentData={toggleConsentData}
               inputRef={panel.apiKeyInput}
             />
           )}

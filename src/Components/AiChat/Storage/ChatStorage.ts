@@ -1,9 +1,11 @@
 import { generateId } from '@/Shared/Utils/Identifiers';
 import { clamp } from '@/Shared/Utils/Numbers';
 import { getStorageItem, setStorageItem } from '@/Shared/Utils/Storage';
-import type { AiMode, ChatMessage } from '@/Components/AiChat/Types/Chat';
+import type { AiMode, AiReplyReport, ChatMessage } from '@/Components/AiChat/Types/Chat';
 import {
+  AI_CONSENT_STORAGE_KEY,
   AI_MODE_STORAGE_KEY,
+  AI_REPORTS_STORAGE_KEY,
   API_KEY_STORAGE_KEY,
   DEFAULT_PANEL_WIDTH,
   HISTORY_LIMIT,
@@ -15,6 +17,9 @@ import {
   USE_LOCAL_MODEL,
   WIDTH_KEY,
 } from '../ChatConfig';
+
+const MAX_STORED_REPORTS = 50;
+const REPORT_PREVIEW_LIMIT = 500;
 
 const isStoredMessage = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object';
 
@@ -94,6 +99,33 @@ export const restoreAiMode = (): AiMode => {
 
 export const persistAiMode = (mode: AiMode): void => {
   setStorageItem(AI_MODE_STORAGE_KEY, mode);
+};
+
+export const restoreApiConsent = (): boolean => getStorageItem(AI_CONSENT_STORAGE_KEY) === '1';
+
+export const persistApiConsent = (accepted: boolean): void => {
+  setStorageItem(AI_CONSENT_STORAGE_KEY, accepted ? '1' : null);
+};
+
+export const saveReplyReport = (input: Omit<AiReplyReport, 'id' | 'createdAt'>): AiReplyReport => {
+  const report: AiReplyReport = {
+    id: generateId('report'),
+    messageId: input.messageId,
+    messagePreview: input.messagePreview.slice(0, REPORT_PREVIEW_LIMIT),
+    reason: input.reason,
+    createdAt: Date.now(),
+  };
+
+  try {
+    const raw = getStorageItem(AI_REPORTS_STORAGE_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    const existing = Array.isArray(parsed) ? parsed : [];
+    setStorageItem(AI_REPORTS_STORAGE_KEY, JSON.stringify([...existing, report].slice(-MAX_STORED_REPORTS)));
+  } catch {
+    setStorageItem(AI_REPORTS_STORAGE_KEY, JSON.stringify([report]));
+  }
+
+  return report;
 };
 
 export const restorePanelWidth = (): number => {

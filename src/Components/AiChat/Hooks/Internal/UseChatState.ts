@@ -2,7 +2,7 @@ import type { ChatRuntime, ChatState, ChatStateUpdate } from '@/Components/AiCha
 import { ApiState } from '@/Components/AiChat/Types/Chat';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { USE_LOCAL_MODEL } from '../../ChatConfig';
-import { restoreAiMode } from '../../Storage/ChatStorage';
+import { restoreAiMode, restoreApiConsent } from '../../Storage/ChatStorage';
 
 /** Owns session state, its synchronous snapshot, and the lifetime of worker, requests and animation. */
 export const useChatState = () => {
@@ -13,6 +13,9 @@ export const useChatState = () => {
     apiKey: '',
     apiKeyDraft: '',
     apiKeyError: '',
+    apiConsentAccepted: false,
+    apiConsentTermsDraft: false,
+    apiConsentDataDraft: false,
     showApiKeyModal: false,
     showApiKeyValue: false,
 
@@ -55,9 +58,13 @@ export const useChatState = () => {
   useEffect(() => {
     runtime.current.alive = true;
 
-    if (USE_LOCAL_MODEL) {
-      patch({ mode: restoreAiMode() });
-    }
+    const accepted = restoreApiConsent();
+    patch({
+      mode: restoreAiMode(),
+      apiConsentAccepted: accepted,
+      apiConsentTermsDraft: accepted,
+      apiConsentDataDraft: accepted,
+    });
 
     return () => {
       runtime.current.alive = false;

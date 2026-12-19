@@ -5,12 +5,26 @@ import { extractResponseText, parseResponseData, requireResponseText } from './C
 const HEALTH_CHECK_TIMEOUT_MS = 8000;
 const MODEL_WAKE_TIMEOUT_MS = 25000;
 
+const mapHttpErrorMessage = (status: number, statusText: string): string => {
+  switch (status) {
+    case 401:
+      return 'HTTP 401: Nieprawidłowy klucz API lub klucz nie jest jeszcze aktywny (nowy klucz może aktywować się do minuty).';
+    case 403:
+      return 'HTTP 403: Brak uprawnień dla tego klucza (sprawdź ograniczenia klucza, region i włączone rozliczenie Paid Tier).';
+    case 429:
+      return 'HTTP 429: Przekroczono limit zapytań lub środków dla tego klucza API.';
+    default:
+      return `HTTP ${status} ${statusText}`.trim();
+  }
+};
+
 class ChatHttpError extends Error {
   constructor(
     readonly status: number,
-    statusText: string
+    statusText: string,
+    message?: string
   ) {
-    super(`HTTP ${status} ${statusText}`);
+    super(message ?? `HTTP ${status} ${statusText}`);
   }
 }
 
@@ -32,7 +46,7 @@ const requestChat = async (request: StartChatRequest, signal: AbortSignal, onTex
   if (!response.ok) {
     // Upstream diagnostics may contain submitted credentials; do not echo the body.
     await response.body?.cancel().catch(() => {});
-    throw new ChatHttpError(response.status, response.statusText);
+    throw new ChatHttpError(response.status, response.statusText, mapHttpErrorMessage(response.status, response.statusText));
   }
 
   const isEventStream = response.headers.get('content-type')?.includes('text/event-stream');

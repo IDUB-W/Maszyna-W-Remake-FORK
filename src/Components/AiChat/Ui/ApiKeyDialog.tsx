@@ -12,10 +12,15 @@ const ApiKeyDialog = ({
   closeApiKeyModal,
   saveApiKey,
   clearApiKey,
+  consentTermsAccepted,
+  consentDataAccepted,
+  toggleConsentTerms,
+  toggleConsentData,
   inputRef,
 }: ApiKeyDialogProps) => {
   const { t } = useI18n();
   const hasError = Boolean(apiKeyError);
+  const canSave = Boolean(apiKeyDraft.trim()) && consentTermsAccepted && consentDataAccepted;
 
   const closeBackdrop = (event: MouseEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget) {
@@ -38,6 +43,7 @@ const ApiKeyDialog = ({
         </label>
         <div className="apiKeyField">
           <input
+            ref={inputRef}
             id="ai-chat-api-key"
             value={apiKeyDraft}
             onChange={updateDraft}
@@ -61,13 +67,27 @@ const ApiKeyDialog = ({
             ))}
           </ul>
         </div>
+        <div className="apiConsentBox">
+          <label className="apiConsentLabel">
+            <input type="checkbox" checked={consentTermsAccepted} onChange={toggleConsentTerms} />
+            <span>
+              Mam ukończone 18 lat i używam własnego klucza z konta spełniającego warunki Google (w EOG/Polsce: Paid Tier z włączonym rozliczeniem, użytek zawodowy/biznesowy).
+            </span>
+          </label>
+          <label className="apiConsentLabel">
+            <input type="checkbox" checked={consentDataAccepted} onChange={toggleConsentData} />
+            <span>
+              Wyrażam zgodę na wysyłanie moich pytań i historii czatu do Google Gemini (przez serwer aplikacji, jeśli używa proxy).
+            </span>
+          </label>
+        </div>
         {hasError && (
           <p id="ai-chat-api-key-error" className="apiKeyError" role="alert">
             {apiKeyError}
           </p>
         )}
         <div className="apiKeyActions">
-          <button className="execution-btn execution-btn--run apiKeyPrimary" type="submit">
+          <button className="execution-btn execution-btn--run apiKeyPrimary" type="submit" disabled={!canSave}>
             {t('aiChat.apiKey.save')}
           </button>
           {hasApiKey && (
