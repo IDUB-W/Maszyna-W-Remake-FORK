@@ -1,13 +1,14 @@
 import { Capacitor } from '@capacitor/core';
 import type { RateLimit } from '@/Components/AiChat/Types/Chat';
 
-// Mobile app: answers come from Qwen running on the phone + bundled materials (RAG).
-// The web version keeps using the Gemini backend.
+// True on native mobile apps where on-device Qwen + bundled RAG are available.
+// Web keeps using the Gemini backend.
 export const USE_LOCAL_MODEL = Capacitor.isNativePlatform();
 
 export const STORAGE_VERSION = 1;
 export const STORAGE_KEY = 'aiChat.messages';
 export const API_KEY_STORAGE_KEY = 'aiChat.apiKey';
+export const AI_MODE_STORAGE_KEY = 'aiChat.mode';
 export const WIDTH_KEY = 'aiChat.panelWidth';
 export const SESSION_KEY = 'aiChat.sessionId';
 

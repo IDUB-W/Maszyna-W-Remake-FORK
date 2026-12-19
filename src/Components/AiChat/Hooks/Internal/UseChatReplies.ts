@@ -1,5 +1,5 @@
 import { useI18n } from '@/I18n/Hooks/UseI18n';
-import type { ChatState } from '@/Components/AiChat/Types/Chat';
+import type { AiMode, ChatState } from '@/Components/AiChat/Types/Chat';
 import type { StreamChunk } from '@/Components/AiChat/Types/WorkerProtocol';
 import { useRef } from 'react';
 import type { ChatSessionStore } from './UseChatState';
@@ -105,9 +105,16 @@ export const useChatReplies = ({ latest, runtime, patch, stopAnimation }: ChatSe
     }
   };
 
-  const ensureWorker = () => {
-    if (!runtime.current.worker && USE_LOCAL_MODEL) {
+  const ensureWorker = (mode: AiMode = USE_LOCAL_MODEL && latest.current.mode === 'local' ? 'local' : 'api') => {
+    if (runtime.current.worker && runtime.current.workerMode !== mode) {
+      runtime.current.worker.terminate();
+      runtime.current.worker = null;
+      runtime.current.workerMode = null;
+    }
+
+    if (!runtime.current.worker && mode === 'local') {
       runtime.current.worker = new LocalChatWorker(receiveWorkerMessage);
+      runtime.current.workerMode = 'local';
     }
 
     if (!runtime.current.worker) {
@@ -119,6 +126,7 @@ export const useChatReplies = ({ latest, runtime, patch, stopAnimation }: ChatSe
 
         if (runtime.current.worker === worker) {
           runtime.current.worker = null;
+          runtime.current.workerMode = null;
         }
 
         const id = latest.current.currentAiMessageId;
@@ -130,6 +138,7 @@ export const useChatReplies = ({ latest, runtime, patch, stopAnimation }: ChatSe
       });
 
       runtime.current.worker = worker;
+      runtime.current.workerMode = 'api';
     }
 
     return runtime.current.worker;

@@ -9,8 +9,9 @@ import type { ChatSessionStore } from './UseChatState';
 export const useChatApiKey = (visible: boolean, { state, latest, patch }: ChatSessionStore) => {
   const { t } = useI18n();
 
-  const hasApiKey = USE_LOCAL_MODEL || Boolean(state.apiKey.trim());
-  const showApiKeyGate = !USE_LOCAL_MODEL && (!hasApiKey || state.showApiKeyModal);
+  const isLocalMode = USE_LOCAL_MODEL && state.mode === 'local';
+  const hasApiKey = Boolean(state.apiKey.trim());
+  const showApiKeyGate = !isLocalMode && (!hasApiKey || state.showApiKeyModal);
 
   useEffect(() => {
     if (!visible) {
@@ -80,6 +81,7 @@ export const useChatApiKey = (visible: boolean, { state, latest, patch }: ChatSe
   };
 
   return {
+    isLocalMode,
     hasApiKey,
     showApiKeyGate,
     openApiKeyModal,

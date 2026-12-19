@@ -1,4 +1,5 @@
 import type { ChatWorkerLike } from '../LocalRag/LocalChatWorker';
+
 export enum ApiState {
   IDLE = 'idle',
   CHECKING = 'checking',
@@ -6,6 +7,7 @@ export enum ApiState {
   ERROR = 'error',
 }
 
+export type AiMode = 'local' | 'api';
 export type Sender = 'user' | 'assistant';
 
 export interface ChatMessage {
@@ -30,6 +32,7 @@ export interface RateLimit {
 export interface ChatState {
   messages: ChatMessage[];
   text: string;
+  mode: AiMode;
   apiKey: string;
   apiKeyDraft: string;
   apiKeyError: string;
@@ -48,6 +51,7 @@ export type ChatStateUpdate = Partial<ChatState> | ((state: ChatState) => Partia
 
 export interface ChatRuntime {
   worker: ChatWorkerLike | null;
+  workerMode: AiMode | null;
   animation: { messageId: string; timer: ReturnType<typeof setInterval> } | null;
   sessionId: string;
   requests: number[];

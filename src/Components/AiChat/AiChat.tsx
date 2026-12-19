@@ -22,6 +22,8 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
   const {
     state,
     patch,
+    isLocalMode,
+    setMode,
     hasApiKey,
     showApiKeyGate,
     inputDisabled,
@@ -69,7 +71,7 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
   }, []);
 
   useEffect(() => {
-    if (!visible || !USE_LOCAL_MODEL || !Capacitor.isNativePlatform()) {
+    if (!visible || !isLocalMode || !Capacitor.isNativePlatform()) {
       return;
     }
 
@@ -89,7 +91,7 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
     return () => {
       active = false;
     };
-  }, [visible]);
+  }, [visible, isLocalMode]);
 
   const startDownload = async () => {
     setDownloadError(null);
@@ -150,7 +152,7 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
 
   const selectSuggestion = (text: string) => {
     patch({ text });
-    if (!USE_LOCAL_MODEL && !hasApiKey) {
+    if (!isLocalMode && !hasApiKey) {
       openApiKeyModal();
     } else {
       panel.focusPrimary();
@@ -184,7 +186,7 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
         <header className="chatHeader">
           <div className="chatHeaderTitle">
             <h1>{title || t('aiChat.title')}</h1>
-            {USE_LOCAL_MODEL ? (
+            {isLocalMode ? (
               <span className="apiKeyChip apiKeyChipReady">{t('aiChat.local.badge')}</span>
             ) : (
               <span className={`apiKeyChip${hasApiKey ? ' apiKeyChipReady' : ''}`}>
@@ -193,12 +195,12 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
             )}
           </div>
           <div className="headerBtns">
-            {!USE_LOCAL_MODEL && (
+            {!isLocalMode && (
               <button className="apiKeyBtn" type="button" onClick={openApiKeyModal} aria-label={t('aiChat.apiKey.buttonAria')}>
                 {t(hasApiKey ? 'aiChat.apiKey.changeShort' : 'aiChat.apiKey.addShort')}
               </button>
             )}
-            {USE_LOCAL_MODEL && modelPresent && !downloading && (
+            {isLocalMode && modelPresent && !downloading && (
               <button className="apiKeyBtn" type="button" onClick={removeLocalModel}>
                 Usuń model
               </button>
@@ -211,8 +213,28 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
             </button>
           </div>
         </header>
+        {USE_LOCAL_MODEL && (
+          <div className="aiModeSwitch" role="group" aria-label="Tryb asystenta">
+            <button
+              type="button"
+              className={`apiKeyBtn${isLocalMode ? ' aiModeBtnActive' : ''}`}
+              onClick={() => setMode('local')}
+              aria-pressed={isLocalMode}
+            >
+              Lokalny (Qwen)
+            </button>
+            <button
+              type="button"
+              className={`apiKeyBtn${!isLocalMode ? ' aiModeBtnActive' : ''}`}
+              onClick={() => setMode('api')}
+              aria-pressed={!isLocalMode}
+            >
+              Gemini API
+            </button>
+          </div>
+        )}
         <div className={`chatBody${showApiKeyGate ? ' chatBodyLocked' : ''}`}>
-          {USE_LOCAL_MODEL && (modelPresent === false || downloading || downloadError) && (
+          {isLocalMode && (modelPresent === false || downloading || downloadError) && (
             <div className="healthBanner localModelBanner">
               {downloading ? (
                 <>

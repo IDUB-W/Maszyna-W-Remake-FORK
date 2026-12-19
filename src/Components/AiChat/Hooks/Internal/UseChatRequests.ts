@@ -81,8 +81,8 @@ export const useChatRequests = (
 
   const isActiveRequest = (token: number): boolean => runtime.current.alive && runtime.current.requestToken === token;
 
-  const ensureModelAwake = async (token: number) => {
-    if (!HEALTH_URL || USE_LOCAL_MODEL) {
+  const ensureModelAwake = async (token: number, isLocalMode: boolean) => {
+    if (!HEALTH_URL || isLocalMode) {
       return;
     }
 
@@ -121,6 +121,7 @@ export const useChatRequests = (
 
     runtime.current.worker?.terminate();
     runtime.current.worker = null;
+    runtime.current.workerMode = null;
 
     patch({
       apiState: ApiState.ERROR,
@@ -135,13 +136,14 @@ export const useChatRequests = (
 
     const current = latest.current;
     const query = current.text.trim();
+    const isLocalMode = USE_LOCAL_MODEL && current.mode === 'local';
     const cannotSend = !query || current.currentAiMessageId !== null || isCheckingModel(current.apiState);
 
     if (cannotSend) {
       return;
     }
 
-    if (!USE_LOCAL_MODEL && !current.apiKey.trim()) {
+    if (!isLocalMode && !current.apiKey.trim()) {
       openApiKeyModal();
       patch({ apiKeyError: t('aiChat.apiKey.missingError') });
       return;
@@ -164,18 +166,18 @@ export const useChatRequests = (
       generalError: '',
       messages: [...current.messages, userMessage],
       text: '',
-      apiState: ApiState.CHECKING,
+      apiState: isLocalMode ? ApiState.IDLE : ApiState.CHECKING,
     });
 
     try {
-      await ensureModelAwake(requestToken);
+      await ensureModelAwake(requestToken, isLocalMode);
 
       if (!isActiveRequest(requestToken)) {
         return;
       }
 
       // Create the worker before inserting a pending reply, so construction failure leaves no empty bubble.
-      const worker = ensureWorker();
+      const worker = ensureWorker(isLocalMode ? 'local' : 'api');
       const assistantMessage = createChatMessage('assistant', '');
 
       patch((previous) => ({

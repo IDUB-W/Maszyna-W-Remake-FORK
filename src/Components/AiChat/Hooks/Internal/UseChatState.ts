@@ -1,12 +1,15 @@
 import type { ChatRuntime, ChatState, ChatStateUpdate } from '@/Components/AiChat/Types/Chat';
 import { ApiState } from '@/Components/AiChat/Types/Chat';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { USE_LOCAL_MODEL } from '../../ChatConfig';
+import { restoreAiMode } from '../../Storage/ChatStorage';
 
 /** Owns session state, its synchronous snapshot, and the lifetime of worker, requests and animation. */
 export const useChatState = () => {
   const [state, setState] = useState<ChatState>({
     messages: [],
     text: '',
+    mode: USE_LOCAL_MODEL ? 'local' : 'api',
     apiKey: '',
     apiKeyDraft: '',
     apiKeyError: '',
@@ -23,6 +26,7 @@ export const useChatState = () => {
   const latest = useRef(state);
   const runtime = useRef<ChatRuntime>({
     worker: null,
+    workerMode: null,
     animation: null,
     sessionId: '',
     requests: [],
@@ -51,6 +55,10 @@ export const useChatState = () => {
   useEffect(() => {
     runtime.current.alive = true;
 
+    if (USE_LOCAL_MODEL) {
+      patch({ mode: restoreAiMode() });
+    }
+
     return () => {
       runtime.current.alive = false;
       runtime.current.requestToken += 1;
@@ -59,8 +67,9 @@ export const useChatState = () => {
       stopAnimation();
       runtime.current.worker?.terminate();
       runtime.current.worker = null;
+      runtime.current.workerMode = null;
     };
-  }, [stopAnimation]);
+  }, [patch, stopAnimation]);
 
   return { state, latest, runtime, patch, stopAnimation };
 };

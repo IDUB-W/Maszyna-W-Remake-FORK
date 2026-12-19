@@ -1,8 +1,9 @@
 import { generateId } from '@/Shared/Utils/Identifiers';
 import { clamp } from '@/Shared/Utils/Numbers';
 import { getStorageItem, setStorageItem } from '@/Shared/Utils/Storage';
-import type { ChatMessage } from '@/Components/AiChat/Types/Chat';
+import type { AiMode, ChatMessage } from '@/Components/AiChat/Types/Chat';
 import {
+  AI_MODE_STORAGE_KEY,
   API_KEY_STORAGE_KEY,
   DEFAULT_PANEL_WIDTH,
   HISTORY_LIMIT,
@@ -11,6 +12,7 @@ import {
   SESSION_KEY,
   STORAGE_KEY,
   STORAGE_VERSION,
+  USE_LOCAL_MODEL,
   WIDTH_KEY,
 } from '../ChatConfig';
 
@@ -79,6 +81,19 @@ export const restoreApiKey = (): string => {
 
 export const persistApiKey = (key: string): void => {
   setStorageItem(API_KEY_STORAGE_KEY, key || null);
+};
+
+export const restoreAiMode = (): AiMode => {
+  if (!USE_LOCAL_MODEL) {
+    return 'api';
+  }
+
+  const storedMode = getStorageItem(AI_MODE_STORAGE_KEY);
+  return storedMode === 'api' ? 'api' : 'local';
+};
+
+export const persistAiMode = (mode: AiMode): void => {
+  setStorageItem(AI_MODE_STORAGE_KEY, mode);
 };
 
 export const restorePanelWidth = (): number => {
