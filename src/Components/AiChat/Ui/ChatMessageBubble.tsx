@@ -2,6 +2,7 @@ import { useI18n } from '@/I18n/Hooks/UseI18n';
 import type { ChatMessage } from '@/Components/AiChat/Types/Chat';
 import type { ChatSession } from '../Hooks/UseChatSession';
 import MessageContent from './MessageContent';
+import ReportReplyButton from './ReportReplyButton';
 
 interface ChatMessageBubbleProps {
   message: ChatMessage;
@@ -51,6 +52,9 @@ export const ChatMessageBubble = ({ message, isTyping, cancelResponse }: ChatMes
           )}
         </div>
         <div className={`messageText${isAssistant ? ' messageTextAssistant' : ''}`}>{renderMessageText()}</div>
+        {isAssistant && !isReplyInProgress && message.text.trim() && (
+          <ReportReplyButton messageId={message.id} messageText={message.text} />
+        )}
       </div>
     </div>
   );

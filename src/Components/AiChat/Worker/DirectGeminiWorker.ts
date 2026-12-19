@@ -35,6 +35,8 @@ const mapHttpError = (status: number): string => {
   }
 };
 
+const NO_CONTEXT_ANSWER = 'Nie znalazłem tej informacji w podanych materiałach.';
+
 /** Converts chat history defensively into Gemini contents format without relying on one exact DTO shape. */
 const buildContents = (history: unknown, query: string): GeminiContent[] => {
   const contents: GeminiContent[] = [];
@@ -157,7 +159,7 @@ export class DirectGeminiWorker implements ChatWorkerLike {
       if (!this.isActive(messageId)) return;
       const hits = index.search(query);
       if (!hits.length) {
-        this.publish({ messageId, text: 'Nie znalazłem tej informacji w podanych materiałach.', done: true });
+        this.publish({ messageId, text: NO_CONTEXT_ANSWER, done: true });
         return;
       }
       const payload = { contents: buildContents(history, buildRagPrompt(query, hits)) };
@@ -195,8 +197,16 @@ export class DirectGeminiWorker implements ChatWorkerLike {
         throw new Error('Model nie zwrócił treści odpowiedzi (odpowiedź pusta lub zablokowana).');
       }
 
+      const normalized = text.trim().replace(/\.$/, '');
+      const isNoContext = normalized === NO_CONTEXT_ANSWER.replace(/\.$/, '');
       const sources = formatRagSources(hits).map((source) => `- ${source}`).join('\n');
-      this.publish({ messageId, text: `${text}\n\nŹródła:\n${sources}`, streaming: false, done: true });
+
+      this.publish({
+        messageId,
+        text: !isNoContext && sources ? `${text}\n\nŹródła:\n${sources}` : text,
+        streaming: false,
+        done: true,
+      });
     } catch (error) {
       if (!this.isActive(messageId) || controller.signal.aborted) {
         return;
