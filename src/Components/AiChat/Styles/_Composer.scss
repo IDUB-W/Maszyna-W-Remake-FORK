@@ -3,13 +3,6 @@
   border-top: 1px solid #eee;
 }
 
-.inputInstruction {
-  text-align: left;
-  margin-bottom: 0.5rem;
-  font-size: 0.875rem;
-  color: var(--fontColor);
-}
-
 .inputArea form {
   display: flex;
   gap: 0.5rem;
@@ -25,6 +18,17 @@
   outline: none;
   font-size: 0.95rem;
   transition: border-color 0.2s;
+}
+
+.inputArea .voiceBtn {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .inputError,

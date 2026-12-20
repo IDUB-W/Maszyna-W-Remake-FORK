@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 interface NativeSpeechPlugin {
   speak(options: {
@@ -7,6 +7,11 @@ interface NativeSpeechPlugin {
   }): Promise<void>;
 
   stop(): Promise<void>;
+
+  addListener(
+    eventName: 'speechEnded',
+    listenerFunc: () => void
+  ): Promise<PluginListenerHandle>;
 }
 
 export const NativeSpeech =

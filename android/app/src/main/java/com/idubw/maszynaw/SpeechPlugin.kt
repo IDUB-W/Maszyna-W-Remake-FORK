@@ -1,22 +1,59 @@
 package com.idubw.maszynaw
 
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import java.util.Locale
+import java.util.UUID
 
 @CapacitorPlugin(name = "NativeSpeech")
 class SpeechPlugin : Plugin() {
 
     private var tts: TextToSpeech? = null
     private var ready = false
+    private var currentUtteranceId: String? = null
 
     override fun load() {
         tts = TextToSpeech(context.applicationContext) { status ->
-            activity.runOnUiThread {
-                ready = status == TextToSpeech.SUCCESS
+            activity?.runOnUiThread {
+                val engine = tts
+                ready = status == TextToSpeech.SUCCESS && engine != null
+
+                if (ready && engine != null) {
+                    engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) {}
+
+                        override fun onDone(utteranceId: String?) {
+                            notifySpeechEnded(utteranceId)
+                        }
+
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) {
+                            notifySpeechEnded(utteranceId)
+                        }
+
+                        override fun onError(utteranceId: String?, errorCode: Int) {
+                            notifySpeechEnded(utteranceId)
+                        }
+
+                        override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                            notifySpeechEnded(utteranceId)
+                        }
+                    })
+                }
+            }
+        }
+    }
+
+    private fun notifySpeechEnded(utteranceId: String?) {
+        activity?.runOnUiThread {
+            if (utteranceId != null && utteranceId == currentUtteranceId) {
+                currentUtteranceId = null
+                notifyListeners("speechEnded", JSObject())
             }
         }
     }
@@ -52,16 +89,22 @@ class SpeechPlugin : Plugin() {
                 return@runOnUiThread
             }
 
+            val utteranceId = UUID.randomUUID().toString()
+            currentUtteranceId = utteranceId
+
             val status = engine.speak(
                 text,
                 TextToSpeech.QUEUE_FLUSH,
                 null,
-                "maszyna-w-speech"
+                utteranceId
             )
 
             if (status == TextToSpeech.SUCCESS) {
                 call.resolve()
             } else {
+                if (currentUtteranceId == utteranceId) {
+                    currentUtteranceId = null
+                }
                 call.reject("TTS_ERROR")
             }
         }
@@ -70,6 +113,7 @@ class SpeechPlugin : Plugin() {
     @PluginMethod
     fun stop(call: PluginCall) {
         activity.runOnUiThread {
+            currentUtteranceId = null
             tts?.stop()
             call.resolve()
         }
@@ -77,6 +121,7 @@ class SpeechPlugin : Plugin() {
 
     override fun handleOnDestroy() {
         ready = false
+        currentUtteranceId = null
         tts?.stop()
         tts?.shutdown()
         tts = null

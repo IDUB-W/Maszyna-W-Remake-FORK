@@ -51,6 +51,66 @@
   animation: fadeInUp 0.3s ease forwards;
 }
 
+.messageActions {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  text-align: left;
+}
+
+.messageActions .reportReplyWrap {
+  display: contents;
+}
+
+.messageActions .reportReplyDone,
+.messageActions .reportReplyTrigger {
+  margin-top: 0;
+}
+
+.messageActions .reportReplyTrigger {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.messageActions .reportReplyDone {
+  line-height: 32px;
+}
+
+.messageActions .voiceBtn {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.messageActions .voiceBtn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.messageActions .reportReplyForm {
+  flex-basis: 100%;
+  max-width: 100%;
+  margin-top: 0.25rem;
+}
+
+.messageContent .voiceError {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: #ef4444;
+}
+
 .reportReplyWrap {
   margin-top: 8px;
   font-size: 12px;
@@ -86,6 +146,11 @@
     border-radius: 6px;
     padding: 5px 8px;
     font-size: 12px;
+
+    &:focus {
+      outline: none;
+      border-color: #2c7be5;
+    }
   }
 }
 
