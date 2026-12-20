@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Browser } from '@capacitor/browser';
+import { useI18n } from '@/I18n/Hooks/UseI18n';
 
 interface ReportReplyButtonProps {
   messageId: string;
@@ -10,27 +11,29 @@ interface ReportReplyButtonProps {
 
 const REPOSITORY = 'k-sancar/test-issues';
 
-const REPORT_REASONS = [
-  'Nieprawdziwa lub szkodliwa treść',
-  'Błąd merytoryczny',
-  'Inne',
+const REPORT_REASON_KEYS = [
+  'aiChat.report.reasons.harmful',
+  'aiChat.report.reasons.factualError',
+  'aiChat.report.reasons.other',
 ] as const;
 
 export const ReportReplyButton = ({
   messageId,
   messageText,
 }: ReportReplyButtonProps) => {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState<string>(REPORT_REASONS[0]);
+  const [reasonKey, setReasonKey] = useState<string>(REPORT_REASON_KEYS[0]);
   const [submitted, setSubmitted] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    const reason = t(reasonKey);
     const preview = messageText.slice(0, 500);
     const params = new URLSearchParams({
-      title: `[AI] Zgłoszenie odpowiedzi (${reason})`,
-      body: `Powód: ${reason}\nID wiadomości: ${messageId}\n\nPodgląd odpowiedzi:\n${preview}`,
+      title: t('aiChat.report.issueTitle', { reason }),
+      body: t('aiChat.report.issueBody', { reason, messageId, preview }),
     });
 
     await Browser.open({ url: `https://github.com/${REPOSITORY}/issues/new?${params}` });
@@ -39,28 +42,32 @@ export const ReportReplyButton = ({
   };
 
   if (submitted) {
-    return <span className="reportReplyDone">Zgłoszono odpowiedź</span>;
+    return <span className="reportReplyDone">{t('aiChat.report.submitted')}</span>;
   }
 
   return (
     <div className="reportReplyWrap">
       <button type="button" className="reportReplyTrigger" onClick={() => setOpen((value) => !value)}>
-        Zgłoś odpowiedź
+        {t('aiChat.report.trigger')}
       </button>
       {open && (
         <form className="reportReplyForm" onSubmit={handleSubmit}>
-          <select value={reason} onChange={(event) => setReason(event.target.value)} aria-label="Powód zgłoszenia">
-            {REPORT_REASONS.map((option) => (
-              <option key={option} value={option}>
-                {option}
+          <select
+            value={reasonKey}
+            onChange={(event) => setReasonKey(event.target.value)}
+            aria-label={t('aiChat.report.reasonAria')}
+          >
+            {REPORT_REASON_KEYS.map((key) => (
+              <option key={key} value={key}>
+                {t(key)}
               </option>
             ))}
           </select>
           <div className="reportReplyActions">
             <button type="button" onClick={() => setOpen(false)}>
-              Anuluj
+              {t('actions.cancel')}
             </button>
-            <button type="submit">Wyślij</button>
+            <button type="submit">{t('aiChat.report.submit')}</button>
           </div>
         </form>
       )}

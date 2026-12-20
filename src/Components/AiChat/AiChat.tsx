@@ -14,7 +14,7 @@ import ChatSuggestions from './Ui/ChatSuggestions';
 import { useChatSession } from './Hooks/UseChatSession';
 import { isCheckingModel } from './Helpers/ChatRequests';
 import { useChatPanel } from './Hooks/UseChatPanel';
-import {USE_LOCAL_MODEL } from './ChatConfig';
+import { USE_LOCAL_MODEL } from './ChatConfig';
 
 const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '', onClose }: AiChatProps) => {
   const { t } = useI18n();
@@ -206,7 +206,7 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
             )}
             {isLocalMode && modelPresent && !downloading && (
               <button className="apiKeyBtn" type="button" onClick={removeLocalModel}>
-                Usuń model
+                {t('aiChat.local.deleteModel')}
               </button>
             )}
             <button className="resetBtn" onClick={resetConversation} aria-label={t('aiChat.resetAria')}>
@@ -218,14 +218,14 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
           </div>
         </header>
         {USE_LOCAL_MODEL && (
-          <div className="aiModeSwitch" role="group" aria-label="Tryb asystenta">
+          <div className="aiModeSwitch" role="group" aria-label={t('aiChat.mode.aria')}>
             <button
               type="button"
               className={`apiKeyBtn${isLocalMode ? ' aiModeBtnActive' : ''}`}
               onClick={() => setMode('local')}
               aria-pressed={isLocalMode}
             >
-              Lokalny (Qwen)
+              {t('aiChat.mode.local')}
             </button>
             <button
               type="button"
@@ -233,7 +233,7 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
               onClick={() => setMode('api')}
               aria-pressed={!isLocalMode}
             >
-              Gemini API
+              {t('aiChat.mode.api')}
             </button>
           </div>
         )}
@@ -242,17 +242,21 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
             <div className="healthBanner localModelBanner">
               {downloading ? (
                 <>
-                  <span>Pobieranie modelu: {downloadPercent}%</span>
+                  <span>{t('aiChat.local.downloading', { percent: downloadPercent })}</span>
                   <progress max={100} value={downloadPercent} />
                   <button className="apiKeyBtn" type="button" onClick={cancelLocalDownload}>
-                    Anuluj
+                    {t('aiChat.local.cancelDownload')}
                   </button>
                 </>
               ) : (
                 <>
-                  <span>{downloadError ? `Błąd: ${downloadError}` : 'Brak lokalnego modelu (~533 MB)'}</span>
+                  <span>
+                    {downloadError
+                      ? t('aiChat.local.downloadError', { error: downloadError })
+                      : t('aiChat.local.modelNotDownloaded')}
+                  </span>
                   <button className="apiKeyBtn" type="button" onClick={startDownload}>
-                    Pobierz model
+                    {t('aiChat.local.downloadModel')}
                   </button>
                 </>
               )}

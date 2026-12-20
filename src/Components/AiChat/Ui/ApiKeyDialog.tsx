@@ -70,15 +70,11 @@ const ApiKeyDialog = ({
         <div className="apiConsentBox">
           <label className="apiConsentLabel">
             <input type="checkbox" checked={consentTermsAccepted} onChange={toggleConsentTerms} />
-            <span>
-              Mam ukończone 18 lat i używam własnego klucza z konta spełniającego warunki Google (w EOG/Polsce: Paid Tier z włączonym rozliczeniem, użytek zawodowy/biznesowy).
-            </span>
+            <span>{t('aiChat.apiKey.consentTerms')}</span>
           </label>
           <label className="apiConsentLabel">
             <input type="checkbox" checked={consentDataAccepted} onChange={toggleConsentData} />
-            <span>
-              Wyrażam zgodę na wysyłanie moich pytań i historii czatu do Google Gemini (przez serwer aplikacji, jeśli używa proxy).
-            </span>
+            <span>{t('aiChat.apiKey.consentData')}</span>
           </label>
         </div>
         {hasError && (
