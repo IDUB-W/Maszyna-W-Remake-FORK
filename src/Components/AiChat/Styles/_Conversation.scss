@@ -51,6 +51,64 @@
   animation: fadeInUp 0.3s ease forwards;
 }
 
+.reportReplyWrap {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.reportReplyTrigger {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  padding: 4px 10px;
+  font-size: 11px;
+  text-decoration: none;
+
+  &:hover {
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.5);
+  }
+}
+
+.reportReplyForm {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 260px;
+
+  select {
+    background: var(--backgroundColor, #ffffff);
+    color: var(--fontColor, #0f172a);
+    border: 1px solid rgba(0, 60, 125, 0.3);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+}
+
+.reportReplyDone {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--secondaryText, #475569);
+}
+
+.reportReplyActions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+
+  button {
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+}
+
 .messageUser {
   align-self: flex-end;
   flex-direction: row-reverse;
