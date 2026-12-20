@@ -54,10 +54,84 @@ class LocalLlmPlugin : Plugin() {
     @Volatile
     private var loaded = false
 
+    @Volatile
+    private var cancelGenerationRequested = false
+
     private val downloadExecutor = Executors.newSingleThreadExecutor()
 
     @Volatile
     private var cancelDownloadRequested = false
+
+    private val serviceStateLock = Any()
+    private var isDownloading = false
+    private var isGenerating = false
+    private var lastDownloadPercent = -1
+
+    private fun startDownloadNotification() {
+        synchronized(serviceStateLock) {
+            isDownloading = true
+            lastDownloadPercent = -1
+            AssistantForegroundService.showDownload(context, progress = -1)
+        }
+    }
+
+    private fun updateDownloadNotification(percent: Int) {
+        synchronized(serviceStateLock) {
+            if (!isDownloading) return
+            lastDownloadPercent = percent
+            AssistantForegroundService.showDownload(
+                context,
+                text = "Pobrano $percent%",
+                progress = percent
+            )
+        }
+    }
+
+    private fun finishDownloadNotification(downloadDone: Boolean) {
+        synchronized(serviceStateLock) {
+            isDownloading = false
+            lastDownloadPercent = -1
+            if (downloadDone) {
+                AssistantForegroundService.finishWithReplyReady(
+                    context,
+                    title = "Model pobrany",
+                    text = "Lokalny model asystenta jest gotowy do użycia.",
+                    stopService = !isGenerating
+                )
+            }
+            if (isGenerating) {
+                AssistantForegroundService.showGenerating(context)
+            } else if (!downloadDone) {
+                AssistantForegroundService.stop(context)
+            }
+        }
+    }
+
+    private fun startGeneratingNotification(text: String? = null) {
+        synchronized(serviceStateLock) {
+            isGenerating = true
+            AssistantForegroundService.showGenerating(context, text = text)
+        }
+    }
+
+    private fun finishGeneratingNotification(replyReady: Boolean) {
+        synchronized(serviceStateLock) {
+            isGenerating = false
+            if (replyReady) {
+                AssistantForegroundService.finishWithReplyReady(
+                    context,
+                    stopService = !isDownloading
+                )
+            }
+            if (isDownloading) {
+                val percent = lastDownloadPercent
+                val text = if (percent >= 0) "Pobrano $percent%" else null
+                AssistantForegroundService.showDownload(context, text = text, progress = percent)
+            } else if (!replyReady) {
+                AssistantForegroundService.stop(context)
+            }
+        }
+    }
 
     private fun modelFile(): File {
         val directory = context.getExternalFilesDir("models") ?: File(context.filesDir, "models")
@@ -78,11 +152,19 @@ class LocalLlmPlugin : Plugin() {
     @PluginMethod
     fun loadModel(call: PluginCall) {
         executor.execute {
+            val needsLoad = !loaded
+            if (needsLoad) {
+                startGeneratingNotification("Ładowanie modelu…")
+            }
             try {
                 ensureLoaded()
                 call.resolve()
             } catch (error: Exception) {
                 call.reject(error.message ?: "MODEL_LOAD_FAILED", error)
+            } finally {
+                if (needsLoad) {
+                    finishGeneratingNotification(replyReady = false)
+                }
             }
         }
     }
@@ -95,9 +177,18 @@ class LocalLlmPlugin : Plugin() {
             return
         }
 
+        cancelGenerationRequested = false
+
         executor.execute {
+            var replyReady = false
+            startGeneratingNotification(
+                if (!loaded) "Ładowanie modelu…" else "Generowanie odpowiedzi w tle…"
+            )
             try {
-                ensureLoaded()
+                if (!loaded) {
+                    ensureLoaded()
+                    startGeneratingNotification("Generowanie odpowiedzi w tle…")
+                }
 
                 val templated = LlamaBridge.applyChatTemplate(
                     messages = listOf("user" to userPrompt),
@@ -147,6 +238,7 @@ class LocalLlmPlugin : Plugin() {
                 if (error != null) {
                     call.reject(error)
                 } else {
+                    replyReady = !cancelGenerationRequested
                     val result = JSObject()
                     result.put("text", answer.toString())
                     call.resolve(result)
@@ -154,6 +246,8 @@ class LocalLlmPlugin : Plugin() {
             } catch (error: Exception) {
                 Log.e(TAG, "Generation failed", error)
                 call.reject(error.message ?: "GENERATION_FAILED", error)
+            } finally {
+                finishGeneratingNotification(replyReady)
             }
         }
     }
@@ -161,6 +255,7 @@ class LocalLlmPlugin : Plugin() {
     @PluginMethod
     fun cancel(call: PluginCall) {
         // Called from the JS thread while the executor is busy generating.
+        cancelGenerationRequested = true
         try {
             LlamaBridge.nativeCancelGenerate()
         } catch (_: Exception) {
@@ -203,6 +298,14 @@ class LocalLlmPlugin : Plugin() {
     }
 
     override fun handleOnDestroy() {
+        cancelGenerationRequested = true
+        cancelDownloadRequested = true
+        synchronized(serviceStateLock) {
+            isDownloading = false
+            isGenerating = false
+            lastDownloadPercent = -1
+        }
+        AssistantForegroundService.stop(context)
         executor.shutdownNow()
         if (loaded) {
             try {
@@ -211,7 +314,6 @@ class LocalLlmPlugin : Plugin() {
             }
             loaded = false
         }
-        cancelDownloadRequested = true
         downloadExecutor.shutdownNow()
         super.handleOnDestroy()
     }
@@ -235,6 +337,9 @@ class LocalLlmPlugin : Plugin() {
                 call.resolve(result)
                 return@execute
             }
+
+            startDownloadNotification()
+            var downloadDone = false
 
             val partFile = File(target.parentFile, "$MODEL_FILE_NAME.part")
             var activeConn: HttpURLConnection? = null
@@ -291,6 +396,7 @@ class LocalLlmPlugin : Plugin() {
                                 event.put("total", total)
                                 event.put("percent", percent)
                                 notifyListeners("downloadProgress", event)
+                                updateDownloadNotification(percent)
                             }
                         }
                     }
@@ -310,6 +416,7 @@ class LocalLlmPlugin : Plugin() {
                     throw IllegalStateException("RENAME_FAILED")
                 }
 
+                downloadDone = true
                 val result = JSObject()
                 result.put("modelPath", target.absolutePath)
                 result.put("size", target.length())
@@ -320,6 +427,7 @@ class LocalLlmPlugin : Plugin() {
                 call.reject(error.message ?: "DOWNLOAD_FAILED", error)
             } finally {
                 activeConn?.disconnect()
+                finishDownloadNotification(downloadDone)
             }
         }
     }

@@ -1,7 +1,12 @@
 package com.idubw.maszynaw;
 
-import com.getcapacitor.BridgeActivity;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
@@ -14,12 +19,24 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SpeechRecognitionPlugin.class);
         registerPlugin(LocalLlmPlugin.class);
         registerPlugin(FileSaverPlugin.class);
+        registerPlugin(AssistantServicePlugin.class);
         super.onCreate(savedInstanceState);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(
+                    this,
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    100
+            );
+        }
     }
 
     @Override
     public void onStart() {
         super.onStart();
+        AssistantForegroundService.setAppInForeground(this, true);
 
         new OrientationHandler(this).attach();
 
@@ -37,6 +54,12 @@ public class MainActivity extends BridgeActivity {
                 );
             }
         }
+    }
+
+    @Override
+    public void onStop() {
+        AssistantForegroundService.setAppInForeground(this, false);
+        super.onStop();
     }
 
     @Override

@@ -1,4 +1,6 @@
+import { Capacitor } from '@capacitor/core';
 import { useI18n } from '@/I18n/Hooks/UseI18n';
+import { NativeAssistantService } from '@/Shared/Native/NativeAssistantService';
 import type { AiMode, ChatState } from '@/Components/AiChat/Types/Chat';
 import type { StreamChunk } from '@/Components/AiChat/Types/WorkerProtocol';
 import { useRef } from 'react';
@@ -17,6 +19,30 @@ export const useChatReplies = ({ latest, runtime, patch, stopAnimation }: ChatSe
   const callbacks = useRef({ t });
   callbacks.current = { t };
 
+  const apiNotificationId = useRef<string | null>(null);
+
+  const startApiNotification = (messageId: string) => {
+    if (!Capacitor.isNativePlatform()) {
+      return;
+    }
+
+    apiNotificationId.current = messageId;
+    void NativeAssistantService.showGenerating().catch(() => {});
+  };
+
+  const finishApiNotification = (messageId: string | null | undefined, replyReady: boolean) => {
+    if (!Capacitor.isNativePlatform() || !apiNotificationId.current) {
+      return;
+    }
+
+    if (messageId && apiNotificationId.current !== messageId) {
+      return;
+    }
+
+    apiNotificationId.current = null;
+    void (replyReady ? NativeAssistantService.finishWithReplyReady() : NativeAssistantService.stop()).catch(() => {});
+  };
+
   const updateMessage = (id: string, text: string) =>
     patch((previous) => ({
       messages: previous.messages.map((message) => (message.id === id ? { ...message, text } : message)),
@@ -24,6 +50,9 @@ export const useChatReplies = ({ latest, runtime, patch, stopAnimation }: ChatSe
 
   const finalizeMessage = (id: string, cancelled = false) => {
     stopAnimation(id);
+    if (cancelled) {
+      finishApiNotification(id, false);
+    }
 
     const update: Partial<ChatState> = {};
 
@@ -71,6 +100,7 @@ export const useChatReplies = ({ latest, runtime, patch, stopAnimation }: ChatSe
 
     if (error || errorKey) {
       stopAnimation(messageId);
+      finishApiNotification(messageId, false);
 
       const errorText = errorKey ? callbacks.current.t(errorKey, { message: errorDetail || '' }).trim() : error || '';
       updateMessage(messageId, errorText);
@@ -90,6 +120,10 @@ export const useChatReplies = ({ latest, runtime, patch, stopAnimation }: ChatSe
     if (typeof text === 'string') {
       stopAnimation(messageId);
 
+      if (done) {
+        finishApiNotification(messageId, true);
+      }
+
       const shouldRenderImmediately = streaming || !done || text.length <= ANIMATION_CHUNK_SIZE;
 
       if (shouldRenderImmediately) {
@@ -102,15 +136,16 @@ export const useChatReplies = ({ latest, runtime, patch, stopAnimation }: ChatSe
         animateReply(messageId, text);
       }
     } else if (done) {
+      finishApiNotification(messageId, true);
       finalizeMessage(messageId);
     }
   };
 
-const ensureWorker = (
-    mode: AiMode = USE_LOCAL_MODEL && (latest.current.mode === 'local') ? 'local' : 'api'
+  const ensureWorker = (
+    mode: AiMode = USE_LOCAL_MODEL && latest.current.mode === 'local' ? 'local' : 'api'
   ) => {
     const targetMode: AiMode = USE_LOCAL_MODEL && mode === 'local' ? 'local' : 'api';
-    
+
     if (runtime.current.worker && runtime.current.workerMode !== targetMode) {
       runtime.current.worker.terminate();
       runtime.current.worker = null;
@@ -121,7 +156,7 @@ const ensureWorker = (
       runtime.current.worker = new DirectGeminiWorker(receiveWorkerMessage);
       runtime.current.workerMode = 'api';
     }
-    
+
     if (!runtime.current.worker && targetMode === 'local') {
       runtime.current.worker = new LocalChatWorker(receiveWorkerMessage);
       runtime.current.workerMode = 'local';
@@ -142,6 +177,7 @@ const ensureWorker = (
         const id = latest.current.currentAiMessageId;
 
         if (id) {
+          finishApiNotification(id, false);
           updateMessage(id, callbacks.current.t('aiChat.fetchFailed', { message: event.message || '' }));
           finalizeMessage(id);
         }
@@ -157,6 +193,8 @@ const ensureWorker = (
   return {
     ensureWorker,
     finalizeMessage,
+    startApiNotification,
+    finishApiNotification,
   };
 };
 

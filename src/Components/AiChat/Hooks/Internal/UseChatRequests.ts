@@ -18,7 +18,7 @@ const API_ERROR_DURATION_MS = 1500;
 /** Validates and sends requests, checks model readiness, and handles cancellation and reset. */
 export const useChatRequests = (
   { state, latest, runtime, patch, stopAnimation }: ChatSessionStore,
-  { ensureWorker, finalizeMessage }: ChatReplies,
+  { ensureWorker, finalizeMessage, startApiNotification, finishApiNotification }: ChatReplies,
   openApiKeyModal: () => void
 ) => {
   const { t } = useI18n();
@@ -62,6 +62,7 @@ export const useChatRequests = (
 
     if (pendingMessageId) {
       runtime.current.worker?.postMessage({ type: 'cancel', messageId: pendingMessageId } satisfies ChatWorkerRequest);
+      finishApiNotification(pendingMessageId, false);
     }
 
     stopAnimation();
@@ -136,7 +137,7 @@ export const useChatRequests = (
 
     const current = latest.current;
     const query = current.text.trim();
-    const isLocalMode = USE_LOCAL_MODEL && (current.mode === 'local');
+    const isLocalMode = USE_LOCAL_MODEL && current.mode === 'local';
     const cannotSend = !query || current.currentAiMessageId !== null || isCheckingModel(current.apiState);
 
     if (cannotSend) {
@@ -190,6 +191,10 @@ export const useChatRequests = (
         currentAiMessageId: assistantMessage.id,
         messages: [...previous.messages, assistantMessage],
       }));
+
+      if (!isLocalMode) {
+        startApiNotification(assistantMessage.id);
+      }
 
       worker.postMessage({
         type: 'start',

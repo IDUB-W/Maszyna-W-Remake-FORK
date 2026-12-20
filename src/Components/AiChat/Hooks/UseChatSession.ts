@@ -34,6 +34,7 @@ export const useChatSession = (visible: boolean) => {
 
     if (pendingMessageId) {
       runtime.current.worker?.postMessage({ type: 'cancel', messageId: pendingMessageId } satisfies ChatWorkerRequest);
+      replies.finishApiNotification(pendingMessageId, false);
     }
 
     stopAnimation();
@@ -65,4 +66,5 @@ export const useChatSession = (visible: boolean) => {
 
   return { state, patch, ...apiKey, ...requests, setMode, inputDisabled };
 };
+
 export type ChatSession = ReturnType<typeof useChatSession>;
