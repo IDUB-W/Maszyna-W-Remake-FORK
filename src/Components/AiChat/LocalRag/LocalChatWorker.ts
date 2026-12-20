@@ -11,6 +11,26 @@ export interface ChatWorkerLike {
 
 const NO_CONTEXT_ANSWER = 'Nie znalazłem tej informacji w podanych materiałach.';
 
+/** Appends recent user messages to the RAG search query so follow-up questions keep context. */
+const buildSearchQuery = (history: unknown, query: string): string => {
+  if (!Array.isArray(history)) return query;
+  const recentUserTexts = history
+    .filter(
+      (item): item is Record<string, unknown> =>
+        !!item &&
+        typeof item === 'object' &&
+        ((item as { role?: unknown; sender?: unknown }).role === 'user' ||
+          (item as { role?: unknown; sender?: unknown }).sender === 'user'),
+    )
+    .map((item) =>
+      (typeof item.text === 'string' ? item.text : typeof item.message === 'string' ? item.message : '').trim(),
+    )
+    .filter(Boolean)
+    .slice(-2);
+
+  return recentUserTexts.length ? `${recentUserTexts.join(' ')} ${query}` : query;
+};
+
 /** Removes Qwen reasoning blocks, including one that is still open while streaming. */
 const stripThinking = (text: string) => text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trimStart();
 
@@ -66,13 +86,13 @@ export class LocalChatWorker implements ChatWorkerLike {
     return !this.terminated && this.activeMessageId === messageId;
   }
 
-  private async answer({ messageId, query }: StartChatRequest) {
+  private async answer({ messageId, query, history }: StartChatRequest) {
     this.activeMessageId = messageId;
     let tokenListener: PluginListenerHandle | null = null;
 
     try {
       const index = await loadRagIndex();
-      const hits = index.search(query);
+      const hits = index.search(buildSearchQuery(history, query));
 
       if (!hits.length) {
         this.publish({ messageId, text: NO_CONTEXT_ANSWER, done: true });
@@ -118,11 +138,17 @@ export class LocalChatWorker implements ChatWorkerLike {
       }
 
       const answer = (loopCut ?? stripThinking(generated)).trim() || NO_CONTEXT_ANSWER;
+      const isNoContext = answer.replace(/\.$/, '') === NO_CONTEXT_ANSWER.replace(/\.$/, '');
       const sources = formatRagSources(hits)
         .map((source) => `- ${source}`)
         .join('\n');
 
-      this.publish({ messageId, text: `${answer}\n\nŹródła:\n${sources}`, streaming: true, done: true });
+      this.publish({
+        messageId,
+        text: !isNoContext && sources ? `${answer}\n\nŹródła:\n${sources}` : answer,
+        streaming: true,
+        done: true,
+      });
     } catch (error) {
       if (!this.isActive(messageId)) {
         return;
