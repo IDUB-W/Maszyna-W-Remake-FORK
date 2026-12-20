@@ -37,6 +37,17 @@ const mapHttpError = (status: number): string => {
 
 const NO_CONTEXT_ANSWER = 'Nie znalazłem tej informacji w podanych materiałach.';
 
+const buildSearchQuery = (history: unknown, query: string): string => {
+  if (!Array.isArray(history)) return query;
+  const recentUserTexts = history
+    .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && ((item as { role?: unknown; sender?: unknown }).role === 'user' || (item as { role?: unknown; sender?: unknown }).sender === 'user'))
+    .map((item) => (typeof item.text === 'string' ? item.text : typeof item.message === 'string' ? item.message : '').trim())
+    .filter(Boolean)
+    .slice(-2);
+
+  return recentUserTexts.length ? `${recentUserTexts.join(' ')} ${query}` : query;
+};
+
 /** Converts chat history defensively into Gemini contents format without relying on one exact DTO shape. */
 const buildContents = (history: unknown, query: string): GeminiContent[] => {
   const contents: GeminiContent[] = [];
@@ -157,7 +168,7 @@ export class DirectGeminiWorker implements ChatWorkerLike {
 
       const index = await loadRagIndex();
       if (!this.isActive(messageId)) return;
-      const hits = index.search(query);
+      const hits = index.search(buildSearchQuery(history, query));
       if (!hits.length) {
         this.publish({ messageId, text: NO_CONTEXT_ANSWER, done: true });
         return;
