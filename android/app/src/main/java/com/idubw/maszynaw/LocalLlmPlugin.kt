@@ -9,11 +9,12 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import com.llamatik.core.platform.GenStream
 import com.llamatik.core.platform.LlamaBridge
 import java.io.File
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 
 /**
  * Runs the Qwen model on the phone (llama.cpp through the Llamatik library).
@@ -22,10 +23,11 @@ import java.net.URL
  *   adb push qwen.gguf /sdcard/Android/data/com.idubw.maszynaw/files/models/qwen.gguf
  *
  * JS API (see src/Shared/Native/NativeLocalLlm.ts):
- *   getStatus()            -> { modelPath, modelPresent, loaded }
- *   loadModel()            -> loads the model once (later calls return immediately)
- *   generate({ prompt })   -> streams "token" events, resolves with { text }
- *   cancel()               -> stops the current generation
+ *   getStatus()                        -> { modelPath, modelPresent, loaded }
+ *   loadModel()                        -> loads the model once (later calls return immediately)
+ *   generate({ prompt })               -> streams "token" events, resolves with { text }
+ *   cancel()                           -> stops the current generation
+ *   downloadModel({ url?, expectedSha256? }) -> downloads GGUF with optional SHA-256 verification
  */
 @CapacitorPlugin(name = "LocalLlm")
 class LocalLlmPlugin : Plugin() {
@@ -34,6 +36,8 @@ class LocalLlmPlugin : Plugin() {
         private const val TAG = "LocalLlm"
         private const val MODEL_FILE_NAME = "qwen.gguf"
         private const val MODEL_URL = "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf"
+        // Leave empty to disable SHA-256 verification until the hash is set.
+        private const val EXPECTED_SHA256 = "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517"
 
         // Answers are max 3 sentences (~100 tokens), so 160 leaves headroom without long rambles.
         private const val MAX_TOKENS = 160
@@ -215,6 +219,11 @@ class LocalLlmPlugin : Plugin() {
     @PluginMethod
     fun downloadModel(call: PluginCall) {
         val urlString = call.getString("url")?.takeIf { it.isNotBlank() } ?: MODEL_URL
+        val expectedSha256 = call.getString("expectedSha256")
+            ?.trim()
+            ?.lowercase()
+            ?.takeIf { it.isNotEmpty() }
+            ?: EXPECTED_SHA256.lowercase()
         cancelDownloadRequested = false
 
         downloadExecutor.execute {
@@ -257,6 +266,7 @@ class LocalLlmPlugin : Plugin() {
 
                 val connection = activeConn ?: throw IllegalStateException("NO_CONNECTION")
                 val total = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
+                val digest = if (expectedSha256.isNotEmpty()) MessageDigest.getInstance("SHA-256") else null
                 var downloaded = 0L
                 var lastPercent = -1
 
@@ -270,6 +280,7 @@ class LocalLlmPlugin : Plugin() {
                             val read = input.read(buffer)
                             if (read == -1) break
                             output.write(buffer, 0, read)
+                            digest?.update(buffer, 0, read)
                             downloaded += read
 
                             val percent = if (total > 0) ((downloaded * 100) / total).toInt() else -1
@@ -287,6 +298,12 @@ class LocalLlmPlugin : Plugin() {
 
                 if (downloaded == 0L || (total > 0 && downloaded != total)) {
                     throw IllegalStateException("INCOMPLETE_DOWNLOAD: $downloaded/$total")
+                }
+                if (digest != null) {
+                    val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (actualSha256 != expectedSha256) {
+                        throw IllegalStateException("SHA256_MISMATCH")
+                    }
                 }
                 if (target.exists()) target.delete()
                 if (!partFile.renameTo(target)) {
