@@ -2,6 +2,7 @@ export interface StreamChunk {
   messageId: string;
   text?: string;
   chunk?: string;
+  sources?: string[];
   done?: boolean;
   error?: string;
   errorKey?: string;

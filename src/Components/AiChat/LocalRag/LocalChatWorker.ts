@@ -139,13 +139,12 @@ export class LocalChatWorker implements ChatWorkerLike {
 
       const answer = (loopCut ?? stripThinking(generated)).trim() || NO_CONTEXT_ANSWER;
       const isNoContext = answer.replace(/\.$/, '') === NO_CONTEXT_ANSWER.replace(/\.$/, '');
-      const sources = formatRagSources(hits)
-        .map((source) => `- ${source}`)
-        .join('\n');
+      const sources = isNoContext ? [] : formatRagSources(hits);
 
       this.publish({
         messageId,
-        text: !isNoContext && sources ? `${answer}\n\nŹródła:\n${sources}` : answer,
+        text: answer,
+        ...(sources.length ? { sources } : {}),
         streaming: true,
         done: true,
       });

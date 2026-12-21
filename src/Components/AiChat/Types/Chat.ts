@@ -15,6 +15,7 @@ export interface ChatMessage {
   sender: Sender;
   text: string;
   timestamp: number;
+  sources?: string[];
 }
 
 export interface AiReplyReport {

@@ -43,9 +43,13 @@ export const useChatReplies = ({ latest, runtime, patch, stopAnimation }: ChatSe
     void (replyReady ? NativeAssistantService.finishWithReplyReady() : NativeAssistantService.stop()).catch(() => {});
   };
 
-  const updateMessage = (id: string, text: string) =>
+  const updateMessage = (id: string, text: string, sources?: string[]) =>
     patch((previous) => ({
-      messages: previous.messages.map((message) => (message.id === id ? { ...message, text } : message)),
+      messages: previous.messages.map((message) =>
+        message.id === id
+          ? { ...message, text, ...(sources !== undefined ? { sources } : {}) }
+          : message,
+      ),
     }));
 
   const finalizeMessage = (id: string, cancelled = false) => {
@@ -68,10 +72,10 @@ export const useChatReplies = ({ latest, runtime, patch, stopAnimation }: ChatSe
   };
 
   // Completed, long replies are revealed in chunks; streaming replies render immediately.
-  const animateReply = (messageId: string, text: string) => {
+  const animateReply = (messageId: string, text: string, sources?: string[]) => {
     stopAnimation();
     let visibleCharacters = ANIMATION_CHUNK_SIZE;
-    updateMessage(messageId, text.slice(0, visibleCharacters));
+    updateMessage(messageId, text.slice(0, visibleCharacters), sources);
 
     const revealNextChunk = () => {
       visibleCharacters += ANIMATION_CHUNK_SIZE;
@@ -91,7 +95,7 @@ export const useChatReplies = ({ latest, runtime, patch, stopAnimation }: ChatSe
       return;
     }
 
-    const { messageId, text, done, error, errorKey, errorDetail, cancelled, streaming } = event.data || {};
+    const { messageId, text, sources, done, error, errorKey, errorDetail, cancelled, streaming } = event.data || {};
     const belongsToConversation = latest.current.messages.some((message) => message.id === messageId);
 
     if (!messageId || !belongsToConversation) {
@@ -127,15 +131,22 @@ export const useChatReplies = ({ latest, runtime, patch, stopAnimation }: ChatSe
       const shouldRenderImmediately = streaming || !done || text.length <= ANIMATION_CHUNK_SIZE;
 
       if (shouldRenderImmediately) {
-        updateMessage(messageId, text);
+        updateMessage(messageId, text, sources);
 
         if (done) {
           finalizeMessage(messageId);
         }
       } else {
-        animateReply(messageId, text);
+        animateReply(messageId, text, sources);
       }
     } else if (done) {
+      if (sources !== undefined) {
+        patch((previous) => ({
+          messages: previous.messages.map((message) =>
+            message.id === messageId ? { ...message, sources } : message,
+          ),
+        }));
+      }
       finishApiNotification(messageId, true);
       finalizeMessage(messageId);
     }

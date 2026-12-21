@@ -170,6 +170,18 @@ export const ChatMessageBubble = ({ message, isTyping, cancelResponse }: ChatMes
         <div className={`messageText${isAssistant ? ' messageTextAssistant' : ''}`}>{renderMessageText()}</div>
         {isAssistant && !isReplyInProgress && message.text.trim() && (
           <>
+            {message.sources && message.sources.length > 0 && (
+              <details className="messageSources">
+                <summary className="messageSourcesSummary">
+                  Źródła ({message.sources.length})
+                </summary>
+                <ul className="messageSourcesList">
+                  {message.sources.map((source) => (
+                    <li key={source}>{source}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
             <div className="messageActions">
               {isNative && (
                 <button

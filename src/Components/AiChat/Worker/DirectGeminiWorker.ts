@@ -227,31 +227,19 @@ export class DirectGeminiWorker implements ChatWorkerLike {
       }
 
       const text = extractReplyText(parsed);
-      console.log('RAG_DEBUG', JSON.stringify({
-        query,
-        searchQuery,
-        hitIds: hits.map((h) => h.chunk.id),
-        hits: hits.map((h) => ({
-          id: h.chunk.id,
-          source: h.chunk.source,
-          page: h.chunk.page,
-          score: Number(h.score.toFixed(3)),
-          text: h.chunk.text,
-        })),
-        text,
-      }));
-
+      
       if (!text) {
         throw new Error('Model nie zwrócił treści odpowiedzi (odpowiedź pusta lub zablokowana).');
       }
 
       const normalized = text.trim().replace(/\.$/, '');
       const isNoContext = normalized === NO_CONTEXT_ANSWER.replace(/\.$/, '');
-      const sources = formatRagSources(hits).map((source) => `- ${source}`).join('\n');
+      const sources = isNoContext ? [] : formatRagSources(hits);
 
       this.publish({
         messageId,
-        text: !isNoContext && sources ? `${text}\n\nŹródła:\n${sources}` : text,
+        text,
+        ...(sources.length ? { sources } : {}),
         streaming: false,
         done: true,
       });

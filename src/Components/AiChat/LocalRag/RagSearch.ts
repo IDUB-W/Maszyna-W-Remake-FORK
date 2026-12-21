@@ -356,7 +356,17 @@ ${question}
 Odpowiedź:`;
 };
 
+const cleanSourceName = (source: string): string =>
+  source
+    .replace(/^OCR\//i, '')
+    .replace(/_ocred(?=\.[^.]+$)/i, '')
+    .replace(/\.(pdf|txt)$/i, '')
+    .trim();
+
 export const formatRagSources = (hits: RagHit[]): string[] => {
-  const labels = hits.map(({ chunk }) => (chunk.page ? `${chunk.source}, strona ${chunk.page}` : chunk.source));
+  const labels = hits.map(({ chunk }) => {
+    const name = cleanSourceName(chunk.source);
+    return chunk.page ? `${name}, str. ${chunk.page}` : name;
+  });
   return [...new Set(labels)];
 };
