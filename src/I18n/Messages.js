@@ -235,7 +235,7 @@ export const messages = {
         consentTerms:
           'Mam ukończone 18 lat i używam własnego klucza z konta spełniającego warunki Google (w EOG/Polsce: Paid Tier z włączonym rozliczeniem, użytek zawodowy/biznesowy).',
         consentData:
-          'Wyrażam zgodę na wysyłanie moich pytań i historii czatu do Google Gemini (przez serwer aplikacji, jeśli używa proxy).',
+          'Wyrażam zgodę na wysyłanie moich pytań i historii czatu do Google Gemini.',
         show: 'Pokaż',
         hide: 'Ukryj',
         save: 'Zapisz klucz',
@@ -899,7 +899,7 @@ export const messages = {
         consentTerms:
           'I am at least 18 years old and use my own API key from an account that meets Google terms (in the EEA/Poland: Paid Tier with billing enabled, professional/business use).',
         consentData:
-          'I consent to sending my questions and chat history to Google Gemini (through the app server if it uses a proxy).',
+          'I consent to sending my questions and chat history to Google Gemini.',
         show: 'Show',
         hide: 'Hide',
         save: 'Save key',

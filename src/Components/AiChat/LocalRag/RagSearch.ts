@@ -367,6 +367,7 @@ Odpowiedź:`;
 const cleanSourceName = (source: string): string =>
   source
     .replace(/^OCR\//i, '')
+    .replace(/^Pliki\//i, '')
     .replace(/_ocred(?=\.[^.]+$)/i, '')
     .replace(/\.(pdf|txt)$/i, '')
     .trim();

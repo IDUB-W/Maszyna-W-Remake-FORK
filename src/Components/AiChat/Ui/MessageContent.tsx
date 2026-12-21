@@ -2,19 +2,24 @@ import type { TextContentProps } from '@/Components/AiChat/Types/Props';
 import { Fragment } from 'react';
 import CodeBlock from './CodeBlock';
 
-const INLINE_CODE_PATTERN = /(`[^`\n]+`)/g;
+const INLINE_PATTERN = /(`[^`\n]+`|\*\*[^*\n]+\*\*)/g;
 
 const InlineMessage = ({ text }: TextContentProps) =>
-  text.split(INLINE_CODE_PATTERN).map((part, index) =>
-    // Text enclosed in backticks is inline code; slice(1, -1) removes the surrounding backticks.
-    part.startsWith('`') && part.endsWith('`') ? (
-      <code key={index} className="inline-code">
-        {part.slice(1, -1)}
-      </code>
-    ) : (
-      <Fragment key={index}>{part}</Fragment>
-    )
-  );
+  text.split(INLINE_PATTERN).map((part, index) => {
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code key={index} className="inline-code">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={index}>{part.slice(2, -2)}</strong>;
+    }
+
+    return <Fragment key="{index}">{part}</Fragment>;
+  });
 
 const MessageContent = ({ text }: TextContentProps) => {
   const parts = [];
