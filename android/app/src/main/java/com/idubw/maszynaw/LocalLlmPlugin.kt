@@ -34,14 +34,11 @@ class LocalLlmPlugin : Plugin() {
 
     companion object {
         private const val TAG = "LocalLlm"
-        private const val MODEL_FILE_NAME = "qwen.gguf"
-        private const val MODEL_URL = "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf"
-        // Leave empty to disable SHA-256 verification until the hash is set.
-        private const val EXPECTED_SHA256 = "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517"
+        private const val MODEL_FILE_NAME = "qwen3.5-2b.gguf"
+        private const val MODEL_URL = "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf"
+        private const val EXPECTED_SHA256 = "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
 
-        // Answers are max 3 sentences (~100 tokens), so 160 leaves headroom without long rambles.
-        private const val MAX_TOKENS = 160
-        // Prompt (question + 3 trimmed fragments) is ~600 tokens, so 2048 is plenty.
+        private const val MAX_TOKENS = 512
         private const val CONTEXT_LENGTH = 2048
 
         // Qwen non-thinking mode: an empty reasoning block makes the model answer directly.
@@ -275,13 +272,11 @@ class LocalLlmPlugin : Plugin() {
         }
 
         LlamaBridge.updateGenerateParams(
-            // Qwen's recommended non-thinking sampling. Greedy decoding (temperature 0) made the
-            // 0.8B model fall into loops like "A, S, A, S, ..." on the phone.
-            temperature = 0.7f,
+            temperature = 0.2f,
             maxTokens = MAX_TOKENS,
             topP = 0.8f,
             topK = 20,
-            repeatPenalty = 1.15f,
+            repeatPenalty = 1.07f,
             contextLength = CONTEXT_LENGTH,
             numThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4),
             useMmap = true,

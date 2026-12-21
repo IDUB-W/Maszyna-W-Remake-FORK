@@ -16,6 +16,8 @@ import { isCheckingModel } from './Helpers/ChatRequests';
 import { useChatPanel } from './Hooks/UseChatPanel';
 import { USE_LOCAL_MODEL } from './ChatConfig';
 
+const MODEL_LICENSE_URL = '/licenses/qwen-apache-2.0.txt';
+
 const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '', onClose }: AiChatProps) => {
   const { t } = useI18n();
   const session = useChatSession(visible);
@@ -44,6 +46,25 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
   const [downloading, setDownloading] = useState(false);
   const [downloadPercent, setDownloadPercent] = useState(0);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [licenseText, setLicenseText] = useState<string | null>(null);
+  const [licenseError, setLicenseError] = useState(false);
+
+  const loadLicenseText = async (open: boolean) => {
+    if (!open || licenseText !== null) {
+      return;
+    }
+
+    setLicenseError(false);
+    try {
+      const response = await fetch(MODEL_LICENSE_URL);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      setLicenseText(await response.text());
+    } catch {
+      setLicenseError(true);
+    }
+  };
 
   useEffect(() => {
     if (!USE_LOCAL_MODEL || !Capacitor.isNativePlatform()) {
@@ -260,6 +281,18 @@ const AiChat = ({ visible = false, title = '', placeholder = '', instruction = '
                   </button>
                 </>
               )}
+              <div className="localModelLicense" style={{ width: '100%', fontSize: '0.8em' }}>
+                <small>{t('aiChat.local.licenseNote')}</small>
+                <details onToggle={(e) => void loadLicenseText(e.currentTarget.open)}>
+                  <summary>{t('aiChat.local.licenseToggle')}</summary>
+                  {licenseError && <p>{t('aiChat.local.licenseLoadError')}</p>}
+                  {licenseText && (
+                    <pre style={{ whiteSpace: 'pre-wrap', maxHeight: '180px', overflowY: 'auto' }}>
+                      {licenseText}
+                    </pre>
+                  )}
+                </details>
+              </div>
             </div>
           )}
           <div id="conversation" ref={panel.conversation} inert={showApiKeyGate}>

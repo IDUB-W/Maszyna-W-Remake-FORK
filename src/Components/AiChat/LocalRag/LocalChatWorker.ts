@@ -1,7 +1,7 @@
 import type { PluginListenerHandle } from '@capacitor/core';
 import { NativeLocalLlm } from '@/Shared/Native/NativeLocalLlm';
 import type { ChatWorkerRequest, StartChatRequest, StreamChunk } from '../Types/WorkerProtocol';
-import { buildRagPrompt, formatRagSources, loadRagIndex } from './RagSearch';
+import { buildRagPrompt, focusFragment, formatRagSources, loadRagIndex, tokenize } from './RagSearch';
 
 /** What the chat hooks need from a worker; both the Web Worker and this class provide it. */
 export interface ChatWorkerLike {
@@ -11,10 +11,22 @@ export interface ChatWorkerLike {
 
 const NO_CONTEXT_ANSWER = 'Nie znalazłem tej informacji w podanych materiałach.';
 
-/** Appends recent user messages to the RAG search query so follow-up questions keep context. */
+const FOLLOW_UP_PATTERN =
+  /^(a\b|i\b|to\b|czy to|dlaczego|jak to|wytłumacz|wyjaśnij|opisz dokładniej|linijka po linijce|więcej)/i;
+
+/** Appends the previous user message to the RAG search query only for follow-up questions. */
 const buildSearchQuery = (history: unknown, query: string): string => {
-  if (!Array.isArray(history)) return query;
-  const recentUserTexts = history
+  const trimmed = query.trim();
+  if (!trimmed || !Array.isArray(history)) {
+    return query;
+  }
+
+  const isFollowUp = trimmed.split(/\s+/).length <= 3 || FOLLOW_UP_PATTERN.test(trimmed);
+  if (!isFollowUp) {
+    return query;
+  }
+
+  const previousUserText = history
     .filter(
       (item): item is Record<string, unknown> =>
         !!item &&
@@ -26,9 +38,9 @@ const buildSearchQuery = (history: unknown, query: string): string => {
       (typeof item.text === 'string' ? item.text : typeof item.message === 'string' ? item.message : '').trim(),
     )
     .filter(Boolean)
-    .slice(-2);
+    .slice(-1);
 
-  return recentUserTexts.length ? `${recentUserTexts.join(' ')} ${query}` : query;
+  return previousUserText.length ? `${previousUserText.join(' ')} ${query}` : query;
 };
 
 /** Removes Qwen reasoning blocks, including one that is still open while streaming. */
@@ -92,7 +104,25 @@ export class LocalChatWorker implements ChatWorkerLike {
 
     try {
       const index = await loadRagIndex();
-      const hits = index.search(buildSearchQuery(history, query));
+
+      const searchQuery = buildSearchQuery(history, query);
+      const hits = index.search(searchQuery);
+
+      console.log('[RAG_DEBUG_QUERY]', JSON.stringify({
+        query,
+        searchQuery,
+        tokens: [...new Set(tokenize(searchQuery))],
+        hitsCount: hits.length,
+      }));
+      hits.forEach((hit, i) => {
+        console.log(`[RAG_DEBUG_HIT_${i}]`, JSON.stringify({
+          id: hit.chunk.id,
+          source: hit.chunk.source,
+          page: hit.chunk.page,
+          score: Number(hit.score.toFixed(2)),
+          fragment: focusFragment(hit.chunk.text, query),
+        }));
+      });
 
       if (!hits.length) {
         this.publish({ messageId, text: NO_CONTEXT_ANSWER, done: true });
@@ -124,7 +154,10 @@ export class LocalChatWorker implements ChatWorkerLike {
 
       let generated: string;
       try {
-        generated = (await NativeLocalLlm.generate({ prompt: buildRagPrompt(query, hits) })).text;
+        const ragPrompt = buildRagPrompt(query, hits);
+        console.log('[RAG_DEBUG_PROMPT_LEN]', ragPrompt.length);
+        generated = (await NativeLocalLlm.generate({ prompt: ragPrompt })).text;
+        console.log('[RAG_DEBUG_RAW_OUTPUT]', generated);
       } catch (error) {
         // Cancelling because of a loop may end the native call with an error; the cut text is still the answer.
         if (loopCut === null) {
@@ -139,13 +172,12 @@ export class LocalChatWorker implements ChatWorkerLike {
 
       const answer = (loopCut ?? stripThinking(generated)).trim() || NO_CONTEXT_ANSWER;
       const isNoContext = answer.replace(/\.$/, '') === NO_CONTEXT_ANSWER.replace(/\.$/, '');
-      const sources = formatRagSources(hits)
-        .map((source) => `- ${source}`)
-        .join('\n');
+      const sources = isNoContext ? [] : formatRagSources(hits);
 
       this.publish({
         messageId,
-        text: !isNoContext && sources ? `${answer}\n\nŹródła:\n${sources}` : answer,
+        text: answer,
+        ...(sources.length ? { sources } : {}),
         streaming: true,
         done: true,
       });

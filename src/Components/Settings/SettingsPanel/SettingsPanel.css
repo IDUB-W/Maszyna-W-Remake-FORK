@@ -511,3 +511,52 @@
   scrollbar-width: auto;
   scrollbar-color: #003c7d var(--panelBackgroundColor);
 }
+
+/* Model license section (mobile) */
+:where([data-component='SettingsPanel'])#settings .modelLicenseSection {
+  padding-top: 1rem;
+  border-top: 1px solid var(--panelOutlineColor);
+  color: var(--fontColor);
+  font-size: 0.85rem;
+  text-align: start;
+}
+
+:where([data-component='SettingsPanel'])#settings .modelLicenseTitle {
+  margin: 0 0 0.375rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--fontColor);
+}
+
+:where([data-component='SettingsPanel'])#settings .modelLicenseNote {
+  margin: 0 0 0.5rem;
+  line-height: 1.4;
+  color: var(--fontColor);
+  opacity: 0.85;
+}
+
+:where([data-component='SettingsPanel'])#settings .modelLicenseDetails summary {
+  cursor: pointer;
+  user-select: none;
+  color: var(--fontColor);
+}
+
+:where([data-component='SettingsPanel'])#settings .modelLicenseError {
+  margin: 0.5rem 0 0;
+  color: var(--fontColor);
+  opacity: 0.9;
+}
+
+:where([data-component='SettingsPanel'])#settings .modelLicenseText {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem;
+  max-height: 220px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: var(--fontColor);
+  border: 1px solid var(--panelOutlineColor);
+  background-color: rgba(128, 128, 128, 0.08);
+}

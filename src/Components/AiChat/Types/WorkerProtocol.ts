@@ -8,6 +8,7 @@ export interface StreamChunk {
   errorDetail?: string;
   cancelled?: boolean;
   streaming?: boolean;
+  sources?: string[];
 }
 
 export interface StartChatRequest {

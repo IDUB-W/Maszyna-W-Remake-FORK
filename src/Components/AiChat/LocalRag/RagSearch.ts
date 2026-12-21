@@ -27,7 +27,7 @@ export interface RagHit {
 
 export const RAG_CHUNKS_URL = '/rag/rag-chunks.json';
 export const RAG_TOP_K = 3;
-export const RAG_FRAGMENT_CHARS = 550;
+export const RAG_FRAGMENT_CHARS = 900;
 
 // Separate settings for Gemini API (no local latency limit, full chunks).
 export const GEMINI_RAG_TOP_K = 8;
@@ -56,7 +56,7 @@ const GEMINI_STOP_WORDS = new Set([
   'simple', 'example', 'sample', 'please', 'explain', 'does', 'work', 'this', 'that', 'it', 'and', 'or',
 ]);
 
-// Query-only expansion for Gemini: maps Polish and English terms to Polish prefixes & W-machine mnemonics.
+// Query-only expansion: maps Polish and English terms to Polish prefixes & W-machine mnemonics.
 const GEMINI_SYNONYMS: Array<[RegExp, string[]]> = [
   [/^doda(c|j|w|n|$)|^add|^sum/, ['dod', 'dodaw', 'dodac']],
   [/^odejm|^odja(c|l)|^subtr/, ['ode', 'odejm', 'odjac']],
@@ -104,7 +104,7 @@ export const tokenize = (text: string): string[] => {
   return terms;
 };
 
-const tokenizeGemini = (text: string, expandSynonyms = false): string[] => {
+export const tokenizeGemini = (text: string, expandSynonyms = false): string[] => {
   const terms: string[] = [];
 
   for (const [word] of text.matchAll(/[0-9A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+/g)) {
@@ -172,17 +172,15 @@ const buildIndexData = (chunks: RagChunk[], tokenizer: (text: string) => string[
 export class RagIndex {
   readonly chunks: RagChunk[];
   private readonly questionShares: number[];
-  private readonly qwenData: IndexData;
   private readonly geminiData: IndexData;
 
   constructor(chunks: RagChunk[]) {
     this.chunks = chunks;
     this.questionShares = chunks.map((chunk) => questionShare(chunk.text));
-    this.qwenData = buildIndexData(chunks, tokenize);
     this.geminiData = buildIndexData(chunks, (text) => tokenizeGemini(text, false));
   }
 
-private rank(queryTerms: string[], data: IndexData, topK: number, penalizeNoise = false): RagHit[] {
+  private rank(queryTerms: string[], data: IndexData, topK: number, penalizeNoise = false): RagHit[] {
     if (!queryTerms.length) {
       return [];
     }
@@ -220,9 +218,15 @@ private rank(queryTerms: string[], data: IndexData, topK: number, penalizeNoise 
     return hits.sort((left, right) => right.score - left.score).slice(0, topK);
   }
 
-  /** Original search for local Qwen (unchanged behavior). */
+  /** Enhanced BM25 search for local Qwen (same index, synonyms, and noise filter as Gemini). */
   search(question: string, topK = RAG_TOP_K): RagHit[] {
-    return this.rank([...new Set(tokenize(question))], this.qwenData, topK);
+    const wantsExam = /egzamin|zadani|arkusz|kolokw/i.test(question);
+    return this.rank(
+      [...new Set(tokenizeGemini(question, true))],
+      this.geminiData,
+      topK,
+      !wantsExam
+    );
   }
 
   /** Enhanced BM25 search for Gemini API (prefix=5, extra stop words, synonyms). */
@@ -282,14 +286,14 @@ export const focusFragment = (text: string, question: string, maxChars = RAG_FRA
     return text;
   }
 
-  const queryTerms = new Set(tokenize(question));
+  const queryTerms = new Set(tokenizeGemini(question, true));
   const step = 50;
   let bestStart = 0;
   let bestScore = -1;
 
   for (let start = 0; start < text.length - maxChars + step; start += step) {
     const window = text.slice(start, start + maxChars);
-    const score = tokenize(window).filter((term) => queryTerms.has(term)).length;
+    const score = tokenizeGemini(window, false).filter((term) => queryTerms.has(term)).length;
     if (score > bestScore) {
       bestScore = score;
       bestStart = start;
@@ -310,16 +314,21 @@ export const focusFragment = (text: string, question: string, maxChars = RAG_FRA
   return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`;
 };
 
-/** Prompt for local Qwen (unchanged). */
+/** Prompt for local Qwen. */
 export const buildRagPrompt = (question: string, hits: RagHit[]): string => {
-  const context = hits.map((hit) => focusFragment(hit.chunk.text, question)).join('\n\n');
+  const context = hits
+    .map((hit, index) => `[Fragment ${index + 1}]\n${focusFragment(hit.chunk.text, question)}`)
+    .join('\n\n');
 
-  return `Odpowiadaj po polsku wyłącznie na zadane pytanie na podstawie podanego kontekstu.
-Odpowiedz zwięźle, maksymalnie w 3 zdaniach.
-Nie dodawaj informacji spoza kontekstu.
+  return `Odpowiadaj po polsku krótko i rzeczowo jako asystent do przedmiotu Podstawy Informatyki (maszyna W).
+Opieraj się wyłącznie na sensownych zdaniach i kodzie z podanego kontekstu.
+Ignoruj rozsypane etykiety schematów z OCR (np. pojedyncze litery i strzałki przy rysunkach), ucięte fragmenty zaczynające się w połowie zdania oraz odwołania typu „rysunek 1.1”, „tablica 1.1”, „[wstaw odwołanie]”.
+Poprawiaj oczywiste błędy OCR (np. „SYMULATR” -> „SYMULATOR”, „w6i” -> „wei”).
+Nie powtarzaj treści pytania użytkownika. Jeśli podajesz kod rozkazu lub programu, dopisz 1–2 zdania, co robi.
+Nie używaj składni LaTeX (zapisuj operacje tekstem, np. (L) + 1 -> L).
 Nie podawaj nazw plików, stron ani źródeł w treści odpowiedzi.
-Jeśli kontekst nie zawiera odpowiedzi, napisz:
-„Nie znalazłem tej informacji w podanych materiałach”.
+Jeśli kontekst nie zawiera odpowiedzi, napisz dokładnie:
+Nie znalazłem tej informacji w podanych materiałach.
 
 Kontekst:
 ${context}
@@ -327,8 +336,7 @@ ${context}
 Pytanie:
 ${question}
 
-Odpowiedź:
-`;
+Odpowiedź:`;
 };
 
 /** Hybrid system instructions for Gemini API. */
@@ -338,7 +346,7 @@ Poprawiaj oczywiste błędy OCR z materiałów (np. „SYMULATR” -> „SYMULAT
 Jeśli kontekst jest pusty lub nie zawiera wystarczającej odpowiedzi (np. prostego przykładu programu), odpowiedz na podstawie ogólnej wiedzy o maszynie W, ale wyraźnie zaznacz: „(Uzupełnienie spoza dostarczonych materiałów)”.
 Jeśli pytanie dotyczy specyficznego detalu symulatora lub treści, której nie jesteś pewien, napisz wprost, że nie masz pewności.
 Nie dodawaj ogólnikowych wstępów ani nazw plików/stron w treści odpowiedzi. Gdy użytkownik prosi o napisanie rozkazu, wypisz konkretne mikrosygnały krok po kroku (bez ogólników typu „odpowiednie sygnały ALU”). Jeśli w materiałach brakuje pełnego rozwiązania, wskaż to wprost.
-Nie używaj składni LaTeX (znaków $, \leftarrow, \to) — zapisuj operacje zwykłym tekstem, np. (L) + 1 -> L. 
+Nie używaj składni LaTeX (znaków $, \\leftarrow, \\to) — zapisuj operacje zwykłym tekstem, np. (L) + 1 -> L. 
 Gdy użytkownik prosi o wyjaśnienie poprzedniej odpowiedzi (np. „wytłumacz linijka po linijce”, „opisz to dokładniej”), odnosź się dokładnie do kodu z poprzedniej wiadomości asystenta — nie przechodź na inny temat z dostarczonych fragmentów.`;
 
 /** Prompt for Gemini API using full chunks without focusFragment truncation. */
@@ -356,7 +364,17 @@ ${question}
 Odpowiedź:`;
 };
 
+const cleanSourceName = (source: string): string =>
+  source
+    .replace(/^OCR\//i, '')
+    .replace(/_ocred(?=\.[^.]+$)/i, '')
+    .replace(/\.(pdf|txt)$/i, '')
+    .trim();
+
 export const formatRagSources = (hits: RagHit[]): string[] => {
-  const labels = hits.map(({ chunk }) => (chunk.page ? `${chunk.source}, strona ${chunk.page}` : chunk.source));
+  const labels = hits.map(({ chunk }) => {
+    const name = cleanSourceName(chunk.source);
+    return chunk.page ? `${name}, str. ${chunk.page}` : name;
+  });
   return [...new Set(labels)];
 };
