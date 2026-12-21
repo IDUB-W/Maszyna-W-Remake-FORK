@@ -9,7 +9,7 @@ interface ReportReplyButtonProps {
   messageText: string;
 }
 
-const REPOSITORY = 'k-sancar/test-issues';
+const REPOSITORY = 'skn-data-science/W';
 
 const REPORT_REASON_KEYS = [
   'aiChat.report.reasons.harmful',

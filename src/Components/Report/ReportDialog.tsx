@@ -10,7 +10,7 @@ interface ReportDialogProps {
   onClose: () => void;
 }
 
-const REPOSITORY = 'k-sancar/test-issues';
+const REPOSITORY = 'skn-data-science/W';
 
 export function ReportDialog({ open, onClose }: ReportDialogProps) {
   const { t } = useI18n();
