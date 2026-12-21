@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useI18n } from '@/I18n/Hooks/UseI18n';
 import type { SettingsPanelProps } from '@/Components/Settings/Types';
 import PeopleSection from '../About/PeopleSection';
@@ -11,10 +12,31 @@ import SettingsEditor from './Ui/SettingsEditor';
 import SettingsExtras from './Ui/SettingsExtras';
 import SettingsNumbers from './Ui/SettingsNumbers';
 
+const MODEL_LICENSE_URL = '/licenses/qwen-apache-2.0.txt';
+
 const SettingsPanel = (props: SettingsPanelProps) => {
   const { t } = useI18n();
   const { isAnimated = false, isMobile, platform = '', creators = [], caregivers = [], onClose } = props;
   const colors = useSettingsColors(props.onColorChange);
+  const [licenseText, setLicenseText] = useState<string | null>(null);
+  const [licenseError, setLicenseError] = useState(false);
+
+  const loadLicenseText = async (open: boolean) => {
+    if (!open || licenseText !== null) {
+      return;
+    }
+
+    setLicenseError(false);
+    try {
+      const response = await fetch(MODEL_LICENSE_URL);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      setLicenseText(await response.text());
+    } catch {
+      setLicenseError(true);
+    }
+  };
 
   return (
     <div
@@ -78,6 +100,17 @@ const SettingsPanel = (props: SettingsPanelProps) => {
         {platform === 'esp' && <SettingsColors {...colors} />}
         {isMobile && <PeopleSection title={t('settings.people.caregivers')} people={caregivers} showGithub={false} />}
         {isMobile && <PeopleSection title={t('settings.people.creators')} people={creators} />}
+        {isMobile && (
+          <section className="modelLicenseSection">
+            <h3 className="modelLicenseTitle">{t('aiChat.local.badge')}</h3>
+            <p className="modelLicenseNote">{t('aiChat.local.licenseNote')}</p>
+            <details className="modelLicenseDetails" onToggle={(event) => void loadLicenseText(event.currentTarget.open)}>
+              <summary>{t('aiChat.local.licenseToggle')}</summary>
+              {licenseError && <p className="modelLicenseError">{t('aiChat.local.licenseLoadError')}</p>}
+              {licenseText && <pre className="modelLicenseText">{licenseText}</pre>}
+            </details>
+          </section>
+        )}
       </div>
     </div>
   );
