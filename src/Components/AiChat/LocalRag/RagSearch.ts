@@ -50,25 +50,32 @@ const GEMINI_STOP_WORDS = new Set([
   ...STOP_WORDS,
   'siebie', 'pokaz', 'prosty', 'prosta', 'proste', 'napisz', 'zrob',
   'dwie', 'dwa', 'trzy', 'mozna', 'trzeba', 'moge', 'chce',
+  // Common English stop words
+  'the', 'is', 'are', 'a', 'an', 'of', 'to', 'in', 'for', 'on', 'with', 'at', 'by', 'from',
+  'how', 'what', 'why', 'when', 'where', 'can', 'you', 'me', 'my', 'show', 'write', 'give',
+  'simple', 'example', 'sample', 'please', 'explain', 'does', 'work', 'this', 'that', 'it', 'and', 'or',
 ]);
 
-// Query-only expansion for Gemini so colloquial Polish verbs hit W-machine mnemonics.
+// Query-only expansion for Gemini: maps Polish and English terms to Polish prefixes & W-machine mnemonics.
 const GEMINI_SYNONYMS: Array<[RegExp, string[]]> = [
-  [/^doda(c|j|w|n|$)/, ['dod', 'dodaw', 'dodac']],
-  [/^odejm|^odja(c|l)/, ['ode', 'odejm', 'odjac']],
-  [/^mnoz|^pomnoz/, ['mno', 'mnoze']],
-  [/^dziel|^podziel/, ['dzi', 'dziel']],
-  [/^skok|^skocz/, ['sob', 'soz', 'som']],
-  [/^start/, ['stp', 'pob', 'lad', 'progr']],
-  [/^przerw/, ['przer', 'rz', 'rm', 'rp', 'ap', 'eni', 'rint', 'czm', 'msk', 'mas']],
-  [/^podprog|^proced|^funkcj/, ['sdp', 'pwr', 'dns', 'pzs']],
-  [/^stos/, ['dns', 'pzs', 'ws']],
-  [/^petl/, ['sob', 'soz', 'som', 'rzk']],
-  [/^tablic/, ['rst', 'rpa', 'rzk']],
-  [/^wczyt|^wejsc/, ['wpr', 'read']],
-  [/^wypis|^wyswietl|^wyjsc/, ['wyp', 'write']],
-  [/^mask/, ['rm', 'czm', 'msk', 'mas']],
-  [/^rozka|^mikro/, ['rozka', 'konie', 'jezel', 'wyad', 'weja', 'weak', 'argum']],
+  [/^doda(c|j|w|n|$)|^add|^sum/, ['dod', 'dodaw', 'dodac']],
+  [/^odejm|^odja(c|l)|^subtr/, ['ode', 'odejm', 'odjac']],
+  [/^mnoz|^pomnoz|^mult/, ['mno', 'mnoze']],
+  [/^dziel|^podziel|^divid/, ['dzi', 'dziel']],
+  [/^skok|^skocz|^jump|^branch/, ['sob', 'soz', 'som']],
+  [/^start|^begin|^basic|^hello/, ['stp', 'pob', 'lad', 'progr']],
+  [/^przerw|^interr/, ['przer', 'rz', 'rm', 'rp', 'ap', 'eni', 'rint', 'czm', 'msk', 'mas']],
+  [/^podprog|^proced|^funkcj|^subr|^func/, ['sdp', 'pwr', 'dns', 'pzs', 'podpr']],
+  [/^stos|^stack/, ['dns', 'pzs', 'ws', 'stos']],
+  [/^petl|^loop/, ['sob', 'soz', 'som', 'rzk', 'petl']],
+  [/^tablic|^array|^list/, ['rst', 'rpa', 'rzk', 'tab']],
+  [/^wczyt|^wejsc|^input|^read/, ['wpr', 'read']],
+  [/^wypis|^wyswietl|^wyjsc|^output|^print/, ['wyp', 'write']],
+  [/^mask/, ['rm', 'czm', 'msk', 'mas', 'mask']],
+  [/^rozka|^mikro|^instr|^micro|^opcod/, ['rozka', 'konie', 'jezel', 'wyad', 'weja', 'weak', 'argum']],
+  [/^accum|^rejest|^regist/, ['akumu', 'ak', 'rejes']],
+  [/^memor|^pamiec/, ['pamie', 'komor', 'adres']],
+  [/^assem|^asemb/, ['asemb', 'progr', 'pob', 'lad', 'stp']],
 ];
 
 const POLISH_LETTERS: Record<string, string> = {
@@ -331,7 +338,8 @@ Poprawiaj oczywiste błędy OCR z materiałów (np. „SYMULATR” -> „SYMULAT
 Jeśli kontekst jest pusty lub nie zawiera wystarczającej odpowiedzi (np. prostego przykładu programu), odpowiedz na podstawie ogólnej wiedzy o maszynie W, ale wyraźnie zaznacz: „(Uzupełnienie spoza dostarczonych materiałów)”.
 Jeśli pytanie dotyczy specyficznego detalu symulatora lub treści, której nie jesteś pewien, napisz wprost, że nie masz pewności.
 Nie dodawaj ogólnikowych wstępów ani nazw plików/stron w treści odpowiedzi. Gdy użytkownik prosi o napisanie rozkazu, wypisz konkretne mikrosygnały krok po kroku (bez ogólników typu „odpowiednie sygnały ALU”). Jeśli w materiałach brakuje pełnego rozwiązania, wskaż to wprost.
-Nie używaj składni LaTeX (znaków $, \leftarrow, \to) — zapisuj operacje zwykłym tekstem, np. (L) + 1 -> L.`;
+Nie używaj składni LaTeX (znaków $, \leftarrow, \to) — zapisuj operacje zwykłym tekstem, np. (L) + 1 -> L. 
+Gdy użytkownik prosi o wyjaśnienie poprzedniej odpowiedzi (np. „wytłumacz linijka po linijce”, „opisz to dokładniej”), odnosź się dokładnie do kodu z poprzedniej wiadomości asystenta — nie przechodź na inny temat z dostarczonych fragmentów.`;
 
 /** Prompt for Gemini API using full chunks without focusFragment truncation. */
 export const buildGeminiRagPrompt = (question: string, hits: RagHit[]): string => {
