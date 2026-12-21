@@ -2,7 +2,13 @@ import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { GEMINI_MODEL } from '../ChatConfig';
 import type { ChatWorkerLike } from '../LocalRag/LocalChatWorker';
 import type { ChatWorkerRequest, StartChatRequest, StreamChunk } from '../Types/WorkerProtocol';
-import { buildRagPrompt, formatRagSources, loadRagIndex } from '../LocalRag/RagSearch';
+import {
+  GEMINI_RAG_TOP_K,
+  GEMINI_SYSTEM_INSTRUCTION,
+  buildGeminiRagPrompt,
+  formatRagSources,
+  loadRagIndex,
+} from '../LocalRag/RagSearch';
 
 interface GeminiPart {
   text: string;
@@ -36,17 +42,6 @@ const mapHttpError = (status: number): string => {
 };
 
 const NO_CONTEXT_ANSWER = 'Nie znalazłem tej informacji w podanych materiałach.';
-
-const buildSearchQuery = (history: unknown, query: string): string => {
-  if (!Array.isArray(history)) return query;
-  const recentUserTexts = history
-    .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && ((item as { role?: unknown; sender?: unknown }).role === 'user' || (item as { role?: unknown; sender?: unknown }).sender === 'user'))
-    .map((item) => (typeof item.text === 'string' ? item.text : typeof item.message === 'string' ? item.message : '').trim())
-    .filter(Boolean)
-    .slice(-2);
-
-  return recentUserTexts.length ? `${recentUserTexts.join(' ')} ${query}` : query;
-};
 
 /** Converts chat history defensively into Gemini contents format without relying on one exact DTO shape. */
 const buildContents = (history: unknown, query: string): GeminiContent[] => {
@@ -105,9 +100,34 @@ const extractReplyText = (data: unknown): string => {
     .trim();
 };
 
+const buildSearchQuery = (history: unknown, query: string): string => {
+  const words = query.trim().split(/\s+/).filter(Boolean);
+  if (words.length > 4 || !Array.isArray(history)) {
+    return query;
+  }
+  const lastUserText = [...history]
+    .reverse()
+    .find(
+      (item): item is Record<string, unknown> =>
+        !!item &&
+        typeof item === 'object' &&
+        ((item as { role?: unknown; sender?: unknown }).role === 'user' ||
+          (item as { role?: unknown; sender?: unknown }).sender === 'user')
+    );
+
+  const prev =
+    typeof lastUserText?.text === 'string'
+      ? lastUserText.text
+      : typeof lastUserText?.message === 'string'
+        ? lastUserText.message
+        : '';
+
+  return prev.trim() ? `${prev.trim()} ${query}` : query;
+};
+
 /**
-- Direct client-side Gemini REST adapter running on the main thread
-- so native CapacitorHttp can bypass WebView CORS restrictions.
+ * Direct client-side Gemini REST adapter running on the main thread
+ * so native CapacitorHttp can bypass WebView CORS restrictions.
  */
 export class DirectGeminiWorker implements ChatWorkerLike {
   private activeMessageId: string | null = null;
@@ -168,12 +188,15 @@ export class DirectGeminiWorker implements ChatWorkerLike {
 
       const index = await loadRagIndex();
       if (!this.isActive(messageId)) return;
-      const hits = index.search(buildSearchQuery(history, query));
-      if (!hits.length) {
-        this.publish({ messageId, text: NO_CONTEXT_ANSWER, done: true });
-        return;
-      }
-      const payload = { contents: buildContents(history, buildRagPrompt(query, hits)) };
+
+      const searchQuery = buildSearchQuery(history, query);
+      const hits = index.searchGemini(searchQuery, GEMINI_RAG_TOP_K);
+
+      const payload = {
+        systemInstruction: { parts: [{ text: GEMINI_SYSTEM_INSTRUCTION }] },
+        contents: buildContents(history, buildGeminiRagPrompt(query, hits)),
+        generationConfig: { temperature: 0.2 },
+      };
 
       if (Capacitor.isNativePlatform()) {
         // Native HTTP avoids WebView CORS; cancelling ignores the late response.
@@ -204,6 +227,20 @@ export class DirectGeminiWorker implements ChatWorkerLike {
       }
 
       const text = extractReplyText(parsed);
+      console.log('RAG_DEBUG', JSON.stringify({
+        query,
+        searchQuery,
+        hitIds: hits.map((h) => h.chunk.id),
+        hits: hits.map((h) => ({
+          id: h.chunk.id,
+          source: h.chunk.source,
+          page: h.chunk.page,
+          score: Number(h.score.toFixed(3)),
+          text: h.chunk.text,
+        })),
+        text,
+      }));
+
       if (!text) {
         throw new Error('Model nie zwrócił treści odpowiedzi (odpowiedź pusta lub zablokowana).');
       }

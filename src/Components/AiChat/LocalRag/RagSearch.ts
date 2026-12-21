@@ -27,16 +27,16 @@ export interface RagHit {
 
 export const RAG_CHUNKS_URL = '/rag/rag-chunks.json';
 export const RAG_TOP_K = 3;
-// The phone needs ~35 s to read 4 full chunks, so each chunk is trimmed to the
-// part around the matched words before it goes into the prompt.
 export const RAG_FRAGMENT_CHARS = 550;
+
+// Separate settings for Gemini API (no local latency limit, full chunks).
+export const GEMINI_RAG_TOP_K = 8;
 
 // BM25 parameters (standard values).
 const K1 = 1.2;
 const B = 0.75;
-// Polish words are matched by their first letters, so "magistrala",
-// "magistrali" and "magistralę" become the same term.
 const PREFIX_LENGTH = 6;
+const GEMINI_PREFIX_LENGTH = 5;
 
 const STOP_WORDS = new Set(
   (
@@ -46,19 +46,48 @@ const STOP_WORDS = new Set(
   ).split(' ')
 );
 
-const POLISH_LETTERS: Record<string, string> = { ą: 'a', ć: 'c', ę: 'e', ł: 'l', ń: 'n', ó: 'o', ś: 's', ź: 'z', ż: 'z' };
+const GEMINI_STOP_WORDS = new Set([
+  ...STOP_WORDS,
+  'siebie', 'pokaz', 'prosty', 'prosta', 'proste', 'napisz', 'zrob',
+  'dwie', 'dwa', 'trzy', 'mozna', 'trzeba', 'moge', 'chce',
+]);
+
+// Query-only expansion for Gemini so colloquial Polish verbs hit W-machine mnemonics.
+const GEMINI_SYNONYMS: Array<[RegExp, string[]]> = [
+  [/^doda(c|j|w|n|$)/, ['dod', 'dodaw', 'dodac']],
+  [/^odejm|^odja(c|l)/, ['ode', 'odejm', 'odjac']],
+  [/^mnoz|^pomnoz/, ['mno', 'mnoze']],
+  [/^dziel|^podziel/, ['dzi', 'dziel']],
+  [/^skok|^skocz/, ['sob', 'soz', 'som']],
+  [/^start/, ['stp', 'pob', 'lad', 'progr']],
+  [/^przerw/, ['przer', 'rz', 'rm', 'rp', 'ap', 'eni', 'rint', 'czm', 'msk', 'mas']],
+  [/^podprog|^proced|^funkcj/, ['sdp', 'pwr', 'dns', 'pzs']],
+  [/^stos/, ['dns', 'pzs', 'ws']],
+  [/^petl/, ['sob', 'soz', 'som', 'rzk']],
+  [/^tablic/, ['rst', 'rpa', 'rzk']],
+  [/^wczyt|^wejsc/, ['wpr', 'read']],
+  [/^wypis|^wyswietl|^wyjsc/, ['wyp', 'write']],
+  [/^mask/, ['rm', 'czm', 'msk', 'mas']],
+  [/^rozka|^mikro/, ['rozka', 'konie', 'jezel', 'wyad', 'weja', 'weak', 'argum']],
+];
+
+const POLISH_LETTERS: Record<string, string> = {
+  ą: 'a', ć: 'c', ę: 'e', ł: 'l', ń: 'n', ó: 'o', ś: 's', ź: 'z', ż: 'z',
+};
+
+const normalizeWord = (word: string): string =>
+  word.toLowerCase().replace(/[ąćęłńóśźż]/g, (letter) => POLISH_LETTERS[letter]);
 
 export const tokenize = (text: string): string[] => {
   const terms: string[] = [];
 
   for (const [word] of text.matchAll(/[0-9A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+/g)) {
-    // Single capital letters are register names in Maszyna W (L, A, S, I), not Polish words like "i", "a", "w".
     if (/^[A-Z]$/.test(word)) {
       terms.push(`#${word.toLowerCase()}`);
       continue;
     }
 
-    const normalized = word.toLowerCase().replace(/[ąćęłńóśźż]/g, (letter) => POLISH_LETTERS[letter]);
+    const normalized = normalizeWord(word);
     if (normalized.length < 2 || STOP_WORDS.has(normalized)) {
       continue;
     }
@@ -68,50 +97,85 @@ export const tokenize = (text: string): string[] => {
   return terms;
 };
 
-/**
- * Share of sentences that are questions. Lists of exam or lab questions repeat the
- * user's words but contain no answers, so they are ranked lower.
- */
+const tokenizeGemini = (text: string, expandSynonyms = false): string[] => {
+  const terms: string[] = [];
+
+  for (const [word] of text.matchAll(/[0-9A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+/g)) {
+    if (/^[A-Z]$/.test(word)) {
+      terms.push(`#${word.toLowerCase()}`);
+      continue;
+    }
+
+    const normalized = normalizeWord(word);
+    if (normalized.length < 2 || GEMINI_STOP_WORDS.has(normalized)) {
+      continue;
+    }
+    terms.push(normalized.slice(0, GEMINI_PREFIX_LENGTH));
+
+    if (expandSynonyms) {
+      for (const [pattern, extras] of GEMINI_SYNONYMS) {
+        if (pattern.test(normalized)) {
+          terms.push(...extras);
+        }
+      }
+    }
+  }
+
+  return terms;
+};
+
 const questionShare = (text: string): number => {
   const questions = (text.match(/\?/g) ?? []).length;
   const sentences = (text.match(/[.!?]/g) ?? []).length;
   return sentences ? questions / sentences : 0;
 };
 
+interface IndexData {
+  termFrequencies: Map<string, number>[];
+  lengths: number[];
+  documentFrequency: Map<string, number>;
+  averageLength: number;
+}
+
+const buildIndexData = (chunks: RagChunk[], tokenizer: (text: string) => string[]): IndexData => {
+  const documentFrequency = new Map<string, number>();
+  const termFrequencies = chunks.map((chunk) => {
+    const frequencies = new Map<string, number>();
+    for (const term of tokenizer(chunk.text)) {
+      frequencies.set(term, (frequencies.get(term) ?? 0) + 1);
+    }
+    return frequencies;
+  });
+
+  const lengths = termFrequencies.map((frequencies) => {
+    let length = 0;
+    for (const [term, count] of frequencies) {
+      length += count;
+      documentFrequency.set(term, (documentFrequency.get(term) ?? 0) + 1);
+    }
+    return length;
+  });
+
+  const total = lengths.reduce((sum, length) => sum + length, 0);
+  const averageLength = chunks.length ? total / chunks.length : 1;
+
+  return { termFrequencies, lengths, documentFrequency, averageLength };
+};
+
 export class RagIndex {
   readonly chunks: RagChunk[];
-  private readonly termFrequencies: Map<string, number>[];
-  private readonly lengths: number[];
-  private readonly documentFrequency = new Map<string, number>();
-  private readonly averageLength: number;
   private readonly questionShares: number[];
+  private readonly qwenData: IndexData;
+  private readonly geminiData: IndexData;
 
   constructor(chunks: RagChunk[]) {
     this.chunks = chunks;
     this.questionShares = chunks.map((chunk) => questionShare(chunk.text));
-    this.termFrequencies = chunks.map((chunk) => {
-      const frequencies = new Map<string, number>();
-      for (const term of tokenize(chunk.text)) {
-        frequencies.set(term, (frequencies.get(term) ?? 0) + 1);
-      }
-      return frequencies;
-    });
-
-    this.lengths = this.termFrequencies.map((frequencies) => {
-      let length = 0;
-      for (const [term, count] of frequencies) {
-        length += count;
-        this.documentFrequency.set(term, (this.documentFrequency.get(term) ?? 0) + 1);
-      }
-      return length;
-    });
-
-    const total = this.lengths.reduce((sum, length) => sum + length, 0);
-    this.averageLength = chunks.length ? total / chunks.length : 1;
+    this.qwenData = buildIndexData(chunks, tokenize);
+    this.geminiData = buildIndexData(chunks, (text) => tokenizeGemini(text, false));
   }
 
-  search(question: string, topK = RAG_TOP_K): RagHit[] {
-    const queryTerms = [...new Set(tokenize(question))];
+private rank(queryTerms: string[], data: IndexData, topK: number, penalizeNoise = false): RagHit[] {
     if (!queryTerms.length) {
       return [];
     }
@@ -119,31 +183,76 @@ export class RagIndex {
     const count = this.chunks.length;
     const hits: RagHit[] = [];
 
-    this.termFrequencies.forEach((frequencies, index) => {
+    data.termFrequencies.forEach((frequencies, index) => {
       let score = 0;
       for (const term of queryTerms) {
         const frequency = frequencies.get(term);
         if (!frequency) {
           continue;
         }
-        const df = this.documentFrequency.get(term) ?? 0;
+        const df = data.documentFrequency.get(term) ?? 0;
         const idf = Math.log(1 + (count - df + 0.5) / (df + 0.5));
-        const norm = K1 * (1 - B + (B * this.lengths[index]) / this.averageLength);
+        const norm = K1 * (1 - B + (B * data.lengths[index]) / data.averageLength);
         score += (idf * frequency * (K1 + 1)) / (frequency + norm);
       }
       if (score > 0) {
         score *= 1 - 0.8 * this.questionShares[index];
+        if (penalizeNoise) {
+          const source = this.chunks[index].source;
+          if (/egzamin/i.test(source)) {
+            score *= 0.25;
+          }
+          if (/projektowanie-rozkazow-komputera_ocred/i.test(source)) {
+            score *= 0.2;
+          }
+        }
         hits.push({ chunk: this.chunks[index], score });
       }
     });
 
     return hits.sort((left, right) => right.score - left.score).slice(0, topK);
   }
+
+  /** Original search for local Qwen (unchanged behavior). */
+  search(question: string, topK = RAG_TOP_K): RagHit[] {
+    return this.rank([...new Set(tokenize(question))], this.qwenData, topK);
+  }
+
+  /** Enhanced BM25 search for Gemini API (prefix=5, extra stop words, synonyms). */
+  searchGemini(question: string, topK = GEMINI_RAG_TOP_K): RagHit[] {
+    const wantsExam = /egzamin|zadani|arkusz|kolokw/i.test(question);
+    const base = this.rank(
+      [...new Set(tokenizeGemini(question, true))],
+      this.geminiData,
+      Math.min(topK, 6),
+      !wantsExam
+    );
+
+    const byId = new Map(this.chunks.map((chunk, index) => [chunk.id, index]));
+    const seen = new Set(base.map((hit) => hit.chunk.id));
+    const result = [...base];
+
+    for (const hit of base) {
+      if (result.length >= topK + 2) {
+        break;
+      }
+      if (/egzamin|projektowanie-rozkazow-komputera_ocred/i.test(hit.chunk.source)) {
+        continue;
+      }
+      const pos = byId.get(hit.chunk.id);
+      const next = pos !== undefined ? this.chunks[pos + 1] : undefined;
+      if (next && next.source === hit.chunk.source && !seen.has(next.id)) {
+        seen.add(next.id);
+        result.push({ chunk: next, score: hit.score * 0.99 });
+      }
+    }
+
+    return result;
+  }
 }
 
 let indexPromise: Promise<RagIndex> | null = null;
 
-/** Loads the knowledge base once (it is bundled with the app, so this works offline). */
 export const loadRagIndex = (url = RAG_CHUNKS_URL): Promise<RagIndex> => {
   indexPromise ??= fetch(url)
     .then((response) => {
@@ -161,7 +270,6 @@ export const loadRagIndex = (url = RAG_CHUNKS_URL): Promise<RagIndex> => {
   return indexPromise;
 };
 
-/** Returns the part of the chunk with the most query terms (whole chunk if it is short). */
 export const focusFragment = (text: string, question: string, maxChars = RAG_FRAGMENT_CHARS): string => {
   if (text.length <= maxChars) {
     return text;
@@ -181,7 +289,6 @@ export const focusFragment = (text: string, question: string, maxChars = RAG_FRA
     }
   }
 
-  // Start and end on word boundaries so the model does not see cut words.
   let start = Math.min(bestStart, text.length - maxChars);
   if (start > 0) {
     const space = text.indexOf(' ', start);
@@ -196,7 +303,7 @@ export const focusFragment = (text: string, question: string, maxChars = RAG_FRA
   return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`;
 };
 
-/** Same instructions as in rag-llm-model-comparison/main.py. */
+/** Prompt for local Qwen (unchanged). */
 export const buildRagPrompt = (question: string, hits: RagHit[]): string => {
   const context = hits.map((hit) => focusFragment(hit.chunk.text, question)).join('\n\n');
 
@@ -217,7 +324,30 @@ Odpowiedź:
 `;
 };
 
-/** Unique "file, page" labels shown under the answer, like format_sources() in main.py. */
+/** Hybrid system instructions for Gemini API. */
+export const GEMINI_SYSTEM_INSTRUCTION = `Odpowiadasz po polsku jako dokładny asystent do przedmiotu Podstawy Informatyki (maszyna W, W+, L, EW, EW+).
+Priorytetem są podane fragmenty kontekstu. Jeśli fragmenty zawierają odpowiedź, oprzyj się na nich i podawaj dokładne nazwy rejestrów, sygnałów, rozkazów oraz kod krok po kroku.
+Poprawiaj oczywiste błędy OCR z materiałów (np. „SYMULATR” -> „SYMULATOR”, „mapgS” -> „magS”), zamiast je bezkrytycznie przepisywać.
+Jeśli kontekst jest pusty lub nie zawiera wystarczającej odpowiedzi (np. prostego przykładu programu), odpowiedz na podstawie ogólnej wiedzy o maszynie W, ale wyraźnie zaznacz: „(Uzupełnienie spoza dostarczonych materiałów)”.
+Jeśli pytanie dotyczy specyficznego detalu symulatora lub treści, której nie jesteś pewien, napisz wprost, że nie masz pewności.
+Nie dodawaj ogólnikowych wstępów ani nazw plików/stron w treści odpowiedzi. Gdy użytkownik prosi o napisanie rozkazu, wypisz konkretne mikrosygnały krok po kroku (bez ogólników typu „odpowiednie sygnały ALU”). Jeśli w materiałach brakuje pełnego rozwiązania, wskaż to wprost.
+Nie używaj składni LaTeX (znaków $, \leftarrow, \to) — zapisuj operacje zwykłym tekstem, np. (L) + 1 -> L.`;
+
+/** Prompt for Gemini API using full chunks without focusFragment truncation. */
+export const buildGeminiRagPrompt = (question: string, hits: RagHit[]): string => {
+  const context = hits.length
+    ? hits.map((hit, index) => `[Fragment ${index + 1}]\n${hit.chunk.text}`).join('\n\n')
+    : 'Brak pasujących fragmentów w lokalnych materiałach.';
+
+  return `Kontekst:
+${context}
+
+Pytanie:
+${question}
+
+Odpowiedź:`;
+};
+
 export const formatRagSources = (hits: RagHit[]): string[] => {
   const labels = hits.map(({ chunk }) => (chunk.page ? `${chunk.source}, strona ${chunk.page}` : chunk.source));
   return [...new Set(labels)];
